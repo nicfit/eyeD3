@@ -3,6 +3,23 @@ Release History
 
 .. :changelog:
 
+v0.9.9 (2025-04-26) : Armed & Dangerous
+---------------------------------------
+
+* Remove eyed3.utils.console.getTtySize() implementation by @nicfit in https://github.com/nicfit/eyeD3/pull/682
+* Resolve logger warnings by @emmanuel-ferdman in https://github.com/nicfit/eyeD3/pull/668
+* User expanduser instead of expandvars by @nicfit in https://github.com/nicfit/eyeD3/pull/670
+* fix: catch GenreException by @nicfit in https://github.com/nicfit/eyeD3/pull/676
+* Fix links in docs by @gene1wood in https://github.com/nicfit/eyeD3/pull/677
+* Add Python 3.14, and EOL 3.9 by @nicfit in https://github.com/nicfit/eyeD3/pull/681
+
+New Contributors:
+
+* @emmanuel-ferdman made their first contribution in https://github.com/nicfit/eyeD3/pull/668
+* @gene1wood made their first contribution in https://github.com/nicfit/eyeD3/pull/677
+
+**Full Changelog**: https://github.com/nicfit/eyeD3/compare/v0.9.8...v0.9.9
+
 v0.9.8 (2025-04-26) : Armed & Dangerous
 ---------------------------------------
 
