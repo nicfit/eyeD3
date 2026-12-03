@@ -3,7 +3,36 @@ Release History
 
 .. :changelog:
 
-v0.9.9 (2025-04-26) : Armed & Dangerous
+v0.9.10 (2026-12-02) : Injustice System!
+----------------------------------------
+
+* Improved GenreException handling in classic plugin by @nicfit in https://github.com/nicfit/eyeD3/pull/686
+* Feature manage conductor via classic plugin by @philippe-chartrand in https://github.com/nicfit/eyeD3/pull/691
+* fix image frame description by @vlt in https://github.com/nicfit/eyeD3/pull/692
+* Fix Python 3.15 compatibility: strptime no longer allows %d without %Y by @hrnciar in https://github.com/nicfit/eyeD3/pull/697
+* fix terminal width by @tmzullinger in https://github.com/nicfit/eyeD3/pull/694
+* fix: TDAT/TIME frames lose month/day/time when day or hour < 10 in ID3v2.3 by @binggao1230 in https://github.com/nicfit/eyeD3/pull/698
+* Skip malformed APIC frames without aborting tag parsing by @fbirds5230 in https://github.com/nicfit/eyeD3/pull/702
+* Retain tag metadata after corrupt compressed frames or truncated headers by @Aschenbath in https://github.com/nicfit/eyeD3/pull/714
+
+* build(deps): bump certifi from 2025.11.12 to 2026.10.18 in /requirements by @dependabot[bot] in https://github.com/nicfit/eyeD3/pull/703
+* build(deps): bump urllib3 from 2.6.3 to 2.8.0 in /requirements by @dependabot[bot] in https://github.com/nicfit/eyeD3/pull/706
+* build(deps): bump requests from 2.32.5 to 2.33.0 in /requirements by @dependabot[bot] in https://github.com/nicfit/eyeD3/pull/707
+* build(deps): bump anyio from 4.11.0 to 4.14.2 in /requirements by @dependabot[bot] in https://github.com/nicfit/eyeD3/pull/704
+* build(deps): bump idna from 3.11 to 3.15 in /requirements by @dependabot[bot] in https://github.com/nicfit/eyeD3/pull/710
+
+New Contributors
+
+* @philippe-chartrand made their first contribution in https://github.com/nicfit/eyeD3/pull/691
+* @vlt made their first contribution in https://github.com/nicfit/eyeD3/pull/692
+* @hrnciar made their first contribution in https://github.com/nicfit/eyeD3/pull/697
+* @binggao1230 made their first contribution in https://github.com/nicfit/eyeD3/pull/698
+* @fbirds5230 made their first contribution in https://github.com/nicfit/eyeD3/pull/702
+* @Aschenbath made their first contribution in https://github.com/nicfit/eyeD3/pull/714
+
+**Full Changelog**: https://github.com/nicfit/eyeD3/compare/v0.9.9...0.9.10
+
+v0.9.9 (2025-04-26) : Guilty Conscience
 ---------------------------------------
 
 * Remove eyed3.utils.console.getTtySize() implementation by @nicfit in https://github.com/nicfit/eyeD3/pull/682
