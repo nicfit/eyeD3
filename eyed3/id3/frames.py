@@ -225,11 +225,9 @@ class Frame(object):
 
         if header.compressed:
             data_len = len(data)
-            print("DATA LEN: %d" % len(data))
             if data_len > MAX_ZLIB_SZ:
                 raise FrameException(f"Decompressed size {data_len} exceeds maximum {MAX_ZLIB_SZ}")
             data = self.compress(data)
-            print("COMPRESSED DATA LEN: %d" % len(data))
 
         if header.encrypted:
             data = self.encrypt(data)
@@ -312,8 +310,6 @@ class TextFrame(Frame):
         self._text = txt
 
     def parse(self, data, frame_header):
-        if frame_header.id == TITLE_FID:
-            print("huh")
         super().parse(data, frame_header)
 
         try:
@@ -2302,3 +2298,9 @@ NONSTANDARD_ID3_FRAMES = {
     b"MVIN": ("iTunes extension; movement index.",
               ID3_V2, apple.MVIN)
 }
+
+def setMaxZlibSZ(value: int) -> int:
+    global MAX_ZLIB_SZ
+    curr_value = MAX_ZLIB_SZ
+    MAX_ZLIB_SZ = value
+    return curr_value

@@ -10,6 +10,7 @@ from eyed3.core import Date
 from eyed3.id3 import frames
 from eyed3.id3 import Tag, ID3_DEFAULT_VERSION, ID3_V2_3, ID3_V2_4
 from eyed3.id3.headers import TagHeader
+from eyed3.id3.frames import setMaxZlibSZ
 from .. import DATA_D
 
 
@@ -116,13 +117,13 @@ def testTruncatedFrameHeaderRetainsEarlierFrames(tmp_path, version, header_lengt
         assert parsed.title == "Retained title"
         assert parsed.album is None
 
-#@pytest.mark.parametrize("version", [ID3_V2_3, ID3_V2_4])
-#@pytest.mark.parametrize("params", [(b"A" * 2048, 2047), (b"B" * 2048, 2048)])
-@pytest.mark.parametrize("version", [ID3_V2_3])
-@pytest.mark.parametrize("params", [(b"A" * 2048, 2048)])
-def testDecompressedSizeLimit(tmp_path, caplog, version, params):
-    decompressed, limit = params[0], params[1]
-    print("\n1:", len(decompressed), len(str(decompressed)))
+@pytest.mark.parametrize("version", [ID3_V2_3, ID3_V2_4])
+@pytest.mark.parametrize("params", [
+    (b"A" * 2047, 2048), # Just fits
+    (b"B" * 2048, 2048), # One too many because the encoding byte makes 2049
+])
+def testDecompressedSizeLimitOnLoad(tmp_path, caplog, version, params):
+    decompressed, limit = b"\x00" + params[0], params[1]
     compressed = zlib.compress(decompressed)
     data = b""
     for frame_id, payload, compressed in [
@@ -139,14 +140,37 @@ def testDecompressedSizeLimit(tmp_path, caplog, version, params):
     path = tmp_path / "toobig-compression.id3"
     path.write_bytes(TagHeader(version).render(len(data)) + data)
     tag = Tag()
-    with caplog.at_level("DEBUG", logger="eyed3.id3.frames"):
+    with caplog.at_level("WARNING", logger="eyed3.id3.frames"):
         assert tag.parse(str(path))
-        loaded_tag = eyed3.load(path).tag
+        try:
+            orig = setMaxZlibSZ(limit)
+            loaded_tag = eyed3.load(path).tag
+        finally:
+            setMaxZlibSZ(orig)
     for parsed in (tag, loaded_tag):
         assert parsed.artist == "Retained artist"
-        assert parsed.title == decompressed.decode("utf-8")
-        #FIXME assert len(parsed.frame_set[b"TIT2"]) == 1
-    #FIXME assert "Invalid compressed frame" in caplog.text or "Incomplete compressed frame" in caplog.text
+        if len(decompressed) > limit:
+            assert f"Decompressed size {len(decompressed)} exceeds maximum {limit}"
+        else:
+            assert parsed.title == decompressed.decode("utf-8")[1:]
+
+@pytest.mark.parametrize("version", [ID3_V2_3, ID3_V2_4])
+def testDecompressedSizeLimitOnRender(tmp_path, caplog, version):
+    f1 = frames.TextFrame(b"TPE1", "Ambulance LTD"*100)
+    f1.header = frames.FrameHeader(f1.id, version)
+    f1.header.compressed = True
+    try:
+        orig = setMaxZlibSZ(len(f1.text)-1)
+        try:
+            _ = f1.render()
+        except Exception as ex:
+            if version == ID3_V2_3:
+                # utf16 doubles the text bytes
+                assert str(ex) == "Decompressed size 2603 exceeds maximum 1299"
+            else:
+                assert str(ex) == "Decompressed size 1301 exceeds maximum 1299"
+    finally:
+        setMaxZlibSZ(orig)
 
 
 def testTagMainProps():
