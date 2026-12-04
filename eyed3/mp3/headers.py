@@ -276,7 +276,7 @@ class VbriHeader(object):
         # therefore 4 + 32 = 36
         offset = 36
         head = frame[offset:offset + 4]
-        if head != 'VBRI':
+        if head != b'VBRI':
             return False
         log.debug("VBRI header detected @ %x" % (offset))
         offset += 4
