@@ -50,3 +50,4 @@ and has been contributed to by (ordered by date of first contribution):
   * Philippe Chartrand <philippe.e.chartrand@gmail.com>
   * Tomáš Hrnčiar <tomas.hrnciar@me.com>
   * fbirds5230 <fbirds5230@gmail.com>
+  * Nash Aschenbath <nashaschenbath@gmail.com>
