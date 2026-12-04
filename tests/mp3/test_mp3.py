@@ -72,6 +72,24 @@ def testFindHeader():
     assert header_int == 0xfffb9064
 
 
+def testVbriHeader(tmp_path):
+    import struct
+
+    # MPEG 1 Layer III, 128 kb/s, 44.1 kHz: 417 byte frames
+    header = b"\xff\xfb\x90\x00"
+    # VBRI starts 32 bytes after the frame header: version 1, 1000 frames
+    vbri = (b"VBRI" + struct.pack(">HHH", 1, 0, 75) +
+            struct.pack(">II", 417 * 1000, 1000))
+    first_frame = (header + b"\x00" * 32 + vbri).ljust(417, b"\x00")
+    mp3_file = tmp_path / "vbri.mp3"
+    mp3_file.write_bytes(first_frame + (header + b"\x00" * 413) * 9)
+
+    audio_file = eyed3.load(mp3_file)
+    assert audio_file.info.vbri_header is not None
+    assert audio_file.info.vbri_header.num_frames == 1000
+    assert round(audio_file.info.time_secs, 2) == round(1000 * 1152 / 44100, 2)
+
+
 @unittest.skipIf(not os.path.exists(DATA_D), "test requires data files")
 def testBasicVbrMp3():
     audio_file = eyed3.load(os.path.join(DATA_D, "notag-vbr.mp3"))
