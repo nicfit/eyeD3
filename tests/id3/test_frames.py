@@ -1,5 +1,6 @@
 import pytest
 import unittest
+import zlib
 
 from pathlib import Path
 from unittest.mock import patch
@@ -209,18 +210,20 @@ def test_compression():
     finally:
         f.close()
 
-
-'''
-FIXME:
-def test_tag_compression(id3tag):
-    # FIXME: going to refactor FrameHeader, bbl
-    data = Path(__file__).read_text()
-    aframe = TextFrame(ARTIST_FID, text=data)
-    aframe.header = FrameHeader(ARTIST_FID)
-    import ipdb; ipdb.set_trace()
-    pass
-'''
-
+@pytest.mark.parametrize("version", [ID3_V2_3, ID3_V2_4])
+def test_tag_compression(tmp_path, caplog, version):
+    text = "Ambulance LTD"*100
+    f1 = TextFrame(b"TPE1", text)
+    f1.header = FrameHeader(f1.id, version)
+    f1.header.compressed = True
+    data = f1.render()
+    compressed_data = data[14:]
+    uncompressed = zlib.decompress(compressed_data)
+    if version == ID3_V2_3:
+        uncompressed = uncompressed[1:].decode("utf-16")
+    else:
+        uncompressed = uncompressed[1:].decode("utf-8")
+    assert uncompressed == text
 
 def test_encryption():
     assert "Iceburn" == Frame.encrypt("Iceburn")
