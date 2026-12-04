@@ -75,7 +75,9 @@ DEPRECATED_DATE_FIDS = [b"TDAT", b"TYER", b"TIME", b"TORY", b"TRDA",
                        ]
 DATE_FIDS = [b"TDEN", b"TDOR", b"TDRC", b"TDRL", b"TDTG"]
 
+# Maximum size for a zlib decompression
 MAX_ZLIB_SZ = 8 * 1024 * 1024
+
 
 class Frame(object):
     _render_strict = True
@@ -191,7 +193,8 @@ class Frame(object):
             data = self.decrypt(data)
         if header.compressed:
             if self.decompressed_size > MAX_ZLIB_SZ:
-                raise FrameException(f"Decompressed size {self.decompressed_size} exceeds maximum {MAX_ZLIB_SZ}")
+                raise FrameException(
+                    f"Decompressed size {self.decompressed_size} exceeds maximum {MAX_ZLIB_SZ}")
             data = self.decompress(data)
             if len(data) != self.decompressed_size:
                 log.warning("Incorrect decompressed size %d" % len(data))
@@ -2298,6 +2301,7 @@ NONSTANDARD_ID3_FRAMES = {
     b"MVIN": ("iTunes extension; movement index.",
               ID3_V2, apple.MVIN)
 }
+
 
 def setMaxZlibSZ(value: int) -> int:
     global MAX_ZLIB_SZ
