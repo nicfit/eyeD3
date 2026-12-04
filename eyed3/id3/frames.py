@@ -1,6 +1,7 @@
 import dataclasses
 from io import BytesIO
 from collections import namedtuple
+import zlib
 
 from .. import core
 from ..utils import requireUnicode, requireBytes
@@ -74,6 +75,7 @@ DEPRECATED_DATE_FIDS = [b"TDAT", b"TYER", b"TIME", b"TORY", b"TRDA",
                        ]
 DATE_FIDS = [b"TDEN", b"TDOR", b"TDRC", b"TDRL", b"TDTG"]
 
+MAX_ZLIB_SZ = 8 * 1024 * 1024
 
 class Frame(object):
     _render_strict = True
@@ -113,18 +115,24 @@ class Frame(object):
 
     @staticmethod
     def decompress(data):
-        import zlib
         log.debug("before decompression: %d bytes" % len(data))
+        d = zlib.decompressobj()
         try:
-            data = zlib.decompress(data, 15)
+            # +1 byte to detext overflow.
+            data = d.decompress(data, MAX_ZLIB_SZ + 1)
         except zlib.error as err:
             raise FrameException(f"Invalid compressed frame: {err}") from err
+
+        if len(data) > MAX_ZLIB_SZ or d.unconsumed_tail:
+            raise FrameException("Decompressed-size limit exceeded")
+        if not d.eof:
+            raise FrameException("Incomplete compressed frame")
+
         log.debug("after decompression: %d bytes" % len(data))
         return data
 
     @staticmethod
     def compress(data):
-        import zlib
         log.debug("before compression: %d bytes" % len(data))
         data = zlib.compress(data)
         log.debug("after compression: %d bytes" % len(data))
@@ -150,7 +158,7 @@ class Frame(object):
             if header.compressed:
                 self.decompressed_size = bin2dec(bytes2bin(data[:4]))
                 data = data[4:]
-                log.debug("Decompressed Size: %d" % self.decompressed_size)
+                log.debug("Declared decompressed size: %d" % self.decompressed_size)
             if header.encrypted:
                 self.encrypt_method = bin2dec(bytes2bin(data[0:1]))
                 data = data[1:]
@@ -175,14 +183,19 @@ class Frame(object):
                 log.debug("Data Length: %d" % self.data_len)
                 if header.compressed:
                     self.decompressed_size = self.data_len
-                    log.debug("Decompressed Size: %d" % self.decompressed_size)
+                    log.debug("Declared decompressed size: %d" % self.decompressed_size)
 
         if header.minor_version == 4 and header.unsync:
             data = deunsyncData(data)
         if header.encrypted:
             data = self.decrypt(data)
         if header.compressed:
+            if self.decompressed_size > MAX_ZLIB_SZ:
+                raise FrameException(f"Decompressed size {self.decompressed_size} exceeds maximum {MAX_ZLIB_SZ}")
             data = self.decompress(data)
+            if len(data) != self.decompressed_size:
+                log.warning("Incorrect decompressed size %d" % len(data))
+                self.decompressed_size = len(data)
 
         return data
 
@@ -211,7 +224,12 @@ class Frame(object):
                 format_data += bin2bytes(dec2bin(len(data), 32))
 
         if header.compressed:
+            data_len = len(data)
+            print("DATA LEN: %d" % len(data))
+            if data_len > MAX_ZLIB_SZ:
+                raise FrameException(f"Decompressed size {data_len} exceeds maximum {MAX_ZLIB_SZ}")
             data = self.compress(data)
+            print("COMPRESSED DATA LEN: %d" % len(data))
 
         if header.encrypted:
             data = self.encrypt(data)
@@ -294,6 +312,8 @@ class TextFrame(Frame):
         self._text = txt
 
     def parse(self, data, frame_header):
+        if frame_header.id == TITLE_FID:
+            print("huh")
         super().parse(data, frame_header)
 
         try:

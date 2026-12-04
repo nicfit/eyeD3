@@ -73,7 +73,7 @@ class Tag(core.Tag):
         self._tocs = TocAccessor(self.frame_set)
         self._popularities = PopularitiesAccessor(self.frame_set)
 
-    def parse(self, fileobj, version=ID3_ANY_VERSION):
+    def parse(self, fileobj, version=ID3_ANY_VERSION) -> bool:
         self.clear()
         version = version or ID3_ANY_VERSION
 
