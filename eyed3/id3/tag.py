@@ -1354,12 +1354,12 @@ class Tag(core.Tag):
             rvad.adjustments = adj
             converted_frames.append(rvad)
 
-        # Raise an error for frames that could not be converted.
-        if len(flist) != 0:
+        # Frames left over after known conversions are not compatible with the
+        # target version. Drop them rather than aborting the save.
+        if flist:
             unconverted = ", ".join([f.id.decode("ascii") for f in flist])
-            if version[0] != 1:
-                raise TagException("Unable to convert the following frames to "
-                                   f"version {versionToString(version)}: {unconverted}")
+            log.warning("Dropping frames that cannot be converted to "
+                        f"version {versionToString(version)}: {unconverted}")
 
         # Some frames in converted_frames may replace/edit frames in std_frames.
         for cframe in converted_frames:
