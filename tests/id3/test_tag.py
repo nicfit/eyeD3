@@ -1136,6 +1136,23 @@ def testSortOrderConversions():
         os.remove(test_file)
 
 
+def testV23SaveDropsUnconvertibleFrame(tmp_path, caplog):
+    tag = Tag()
+    unsupported = frames.UnknownFrame(b"RGAD")
+    unsupported.data = b"legacy replaygain data"
+    tag.frame_set[unsupported.id] = unsupported
+    tag.setTextFrame(b"TIT2", "Retained title")
+
+    path = tmp_path / "unsupported-frame.id3"
+    with caplog.at_level("WARNING", logger="eyed3.id3.tag"):
+        tag.save(str(path), version=ID3_V2_3)
+
+    assert "RGAD" in caplog.text
+    loaded_tag = eyed3.load(str(path)).tag
+    assert loaded_tag.title == "Retained title"
+    assert b"RGAD" not in loaded_tag.frame_set
+
+
 def test_XDOR_TDOR_Conversions():
     test_file = "/tmp/xdortdrc.id3"
 
