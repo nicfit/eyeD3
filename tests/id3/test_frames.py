@@ -11,7 +11,7 @@ from eyed3.id3 import (LATIN1_ENCODING, UTF_8_ENCODING, UTF_16_ENCODING,
 from eyed3.id3 import ID3_V1_0, ID3_V1_1, ID3_V2_3, ID3_V2_4
 from eyed3.id3.frames import (Frame, TextFrame, FrameHeader, ImageFrame,
                               LanguageCodeMixin, ObjectFrame, TermsOfUseFrame,
-                              DEFAULT_LANG, TOS_FID, OBJECT_FID)
+                              DEFAULT_LANG, TOS_FID, OBJECT_FID, splitUnicode)
 from .. import DATA_D
 
 
@@ -336,3 +336,25 @@ def test_ObjectFrame_no_mimetype(audiofile, id3tag):
         file = eyed3.load(audiofile.path)
         assert mock.call_count == 1
         assert file
+
+
+@pytest.mark.parametrize("encoding", [UTF_16_ENCODING, UTF_16BE_ENCODING])
+@pytest.mark.parametrize("desc,text", [
+    # In UTF-16LE an ASCII char followed by U+4E00 or U+3000 (bytes 00 XX)
+    # puts a 00 00 pair in the middle of the description.
+    ("a\u4e00\u89a7", "value"),
+    ("a\u3000\u7248", "value"),
+    ("d\u0100", "a\u0100"),
+    # In UTF-16BE the same happens for U+XX00 followed by an ASCII char.
+    ("\u4e00a", "value"),
+    ("abc", "value"),
+    ("", "value"),
+])
+def test_splitUnicode_utf16_alignment(encoding, desc, text):
+    codec = "utf_16" if encoding == UTF_16_ENCODING else "utf_16_be"
+    data = desc.encode(codec) + b"\x00\x00" + text.encode(codec)
+
+    d, t = splitUnicode(data, encoding)
+
+    assert d.decode(codec) == desc
+    assert t.decode(codec) == text

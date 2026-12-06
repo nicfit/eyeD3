@@ -2007,12 +2007,14 @@ def splitUnicode(data, encoding):
         if encoding == LATIN1_ENCODING or encoding == UTF_8_ENCODING:
             (d, t) = data.split(b"\x00", 1)
         elif encoding == UTF_16_ENCODING or encoding == UTF_16BE_ENCODING:
-            # Two null bytes split, but since each utf16 char is also two
-            # bytes we need to ensure we found a proper boundary.
-            (d, t) = data.split(b"\x00\x00", 1)
-            if (len(d) % 2) != 0:
-                (d, t) = data.split(b"\x00\x00\x00", 1)
-                d += b"\x00"
+            # The terminator is two null bytes on a code unit boundary. A null
+            # pair at an odd offset is made of halves of two adjacent chars.
+            end = data.find(b"\x00\x00")
+            while end != -1 and end % 2:
+                end = data.find(b"\x00\x00", end + 1)
+            if end == -1:
+                raise ValueError("missing UTF-16 terminator")
+            (d, t) = data[:end], data[end + 2:]
         else:
             raise NotImplementedError(f"Unknown ID3 encoding: {encoding}")
     except ValueError as ex:
