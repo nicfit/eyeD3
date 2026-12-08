@@ -624,6 +624,14 @@ optional. For example, 2012-03 is valid, 2012--12 is not.
             if pub is not None:
                 printMsg("%s %s" % (boldText("Publisher/label:"), pub))
 
+            # TCOP
+            if tag.copyright:
+                printMsg("%s %s" % (boldText("Copyright:"), tag.copyright))
+
+            # TENC
+            if tag.encoded_by:
+                printMsg("%s %s" % (boldText("Encoded by:"), tag.encoded_by))
+
             # UFID
             for ufid in tag.unique_file_ids:
                 printMsg("%s [%s] : %s" %
