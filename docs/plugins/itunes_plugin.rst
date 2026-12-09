@@ -19,11 +19,16 @@ Options
 -------
 .. code-block:: text
 
-    --add       Add the podcast frames.
-    --remove    Remove the podcast frames.
+    --add           Add the podcast frames.
+    --remove        Remove the podcast frames.
+    --feed-url URL  Add the podcast frames or update their feed URL.
 
 
 .. {{{end}}}
+
+With ``--add``, the plugin keeps an existing feed URL. If the tag has no feed
+URL, the plugin writes ``http://eyeD3.nicfit.net/``. To set a feed URL on a
+new or existing podcast tag, use ``--feed-url URL``.
 
 Example
 -------

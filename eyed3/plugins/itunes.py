@@ -1,5 +1,5 @@
 from eyed3.plugins import LoaderPlugin
-from eyed3.id3.apple import PCST, PCST_FID, WFED, WFED_FID
+from eyed3.id3.apple import PCST, PCST_FID, WFED_FID
 
 
 class Podcast(LoaderPlugin):
@@ -12,16 +12,22 @@ class Podcast(LoaderPlugin):
         g = self.arg_group
         g.add_argument("--add", action="store_true",
                        help="Add the podcast frames.")
-        g.add_argument("--remove", action="store_true",
-                       help="Remove the podcast frames.")
+        action = g.add_mutually_exclusive_group()
+        action.add_argument("--remove", action="store_true",
+                            help="Remove the podcast frames.")
+        action.add_argument("--feed-url", metavar="URL",
+                            help="Add the podcast frames or update their feed URL.")
 
     def _add(self, tag):
+        """Add the podcast marker and set the feed URL if needed."""
         save = False
         if PCST_FID not in tag.frame_set:
             tag.frame_set[PCST_FID] = PCST()
             save = True
-        if WFED_FID not in tag.frame_set:
-            tag.frame_set[WFED_FID] = WFED("http://eyeD3.nicfit.net/")
+        current_url = tag.getTextFrame(WFED_FID)
+        feed_url = self.args.feed_url or current_url or "http://eyeD3.nicfit.net/"
+        if feed_url != current_url:
+            tag.setTextFrame(WFED_FID, feed_url)
             save = True
 
         if save:
@@ -60,5 +66,5 @@ class Podcast(LoaderPlugin):
             self._printStatus(tag)
             if self.args.remove:
                 self._remove(self.audio_file.tag)
-            elif self.args.add:
+            elif self.args.add or self.args.feed_url is not None:
                 self._add(self.audio_file.tag)
