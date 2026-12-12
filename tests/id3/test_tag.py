@@ -60,6 +60,51 @@ def testMalformedImageFrameDoesNotStopTagParsing(tmp_path, caplog, bad_image, wa
     assert warning in caplog.text
 
 
+def testNullPaddedV22FrameIdDoesNotStopTagParsing(tmp_path):
+    data = b""
+    for frame_id, payload in [
+        (b"TP1\x00", b"\x00Caribou"),
+        (b"TT2\x00", b"\x00Can't Do Without You"),
+        (b"TPE1", b"\x00Later Artist"),
+        (b"TALB", b"\x00Our Love"),
+    ]:
+        data += frames.FrameHeader(frame_id, ID3_V2_3).render(len(payload)) + payload
+
+    path = tmp_path / "null-padded-v22-id.id3"
+    path.write_bytes(TagHeader(ID3_V2_3).render(len(data)) + data)
+    tag = Tag()
+    assert tag.parse(str(path))
+    for parsed_tag in (tag, eyed3.load(path).tag):
+        # FrameSet appends by ID, so mapped TP1 (first) is the artist and
+        # the later TPE1 is retained as a second frame.
+        assert parsed_tag.artist == "Caribou"
+        assert [f.text for f in parsed_tag.frame_set[b"TPE1"]] == [
+            "Caribou", "Later Artist"]
+        # Mapped TT2 is retained as TIT2.
+        assert parsed_tag.title == "Can't Do Without You"
+        assert parsed_tag.album == "Our Love"
+
+
+def testNullPaddedGeoIdKeptRawAndDoesNotStopTagParsing(tmp_path):
+    # Genuine v2.2 GEO payload (3-byte MIME "bin") in a v2.3-style header:
+    # mapping to GEOB would garble it, so it stays an UnknownFrame.
+    payload = b"\x00binfile.bin\x00mydesc\x00OBJDATA"
+    title = b"\x00Retained title"
+    data = b""
+    for frame_id, frame_payload in [(b"GEO\x00", payload), (b"TIT2", title)]:
+        data += frames.FrameHeader(frame_id, ID3_V2_3).render(len(frame_payload)) + frame_payload
+    path = tmp_path / "null-padded-geo-id.id3"
+    path.write_bytes(TagHeader(ID3_V2_3).render(len(data)) + data)
+    tag = Tag()
+    assert tag.parse(str(path))
+    for parsed_tag in (tag, eyed3.load(path).tag):
+        geo_frames = parsed_tag.frame_set[b"GEO\x00"]
+        assert geo_frames and len(geo_frames) == 1 and geo_frames[0].unknown
+        assert geo_frames[0].data == payload
+        assert b"GEOB" not in parsed_tag.frame_set
+        assert parsed_tag.title == "Retained title"
+
+
 def testFileInfoConstructor():
     from eyed3.id3.tag import FileInfo
 
