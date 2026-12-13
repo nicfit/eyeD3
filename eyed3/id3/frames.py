@@ -4,7 +4,7 @@ from collections import namedtuple
 import zlib
 
 from .. import core
-from ..utils import requireUnicode, requireBytes
+from ..utils import requireUnicode, requireBytes, makeSafeFileName
 from ..utils.binfuncs import (
     bin2bytes, bin2dec, bytes2bin, dec2bin, bytes2dec, dec2bytes,
     signedInt162bytes, bytes2signedInt16,
@@ -815,7 +815,9 @@ class ImageFrame(Frame):
         ext = self.mime_type.split("/")[1]
         if ext == "jpeg":
             ext = "jpg"
-        return ".".join([name, ext])
+        # The name (often from a tag description) and the mime-type come from
+        # the tag, keep the result a plain file name (no directory parts).
+        return makeSafeFileName(".".join([name, ext]))
 
 
 class ObjectFrame(Frame):
@@ -1822,7 +1824,13 @@ class FrameSet(dict):
 
         padding_size = 0
         size_left = tag_header.tag_size - extended_header.size
+        if size_left < 0:
+            from .tag import TagException
+            raise TagException(f"Extended header size {extended_header.size} exceeds "
+                               f"tag size {tag_header.tag_size}")
         consumed_size = 0
+        # File offset of the first frame, for logging.
+        frames_offset = f.tell()
 
         # Handle a tag-level unsync.  Some frames may have their own unsync bit
         # set instead.
@@ -1840,9 +1848,10 @@ class FrameSet(dict):
                       (og_size, size_left))
 
         # Adding bytes to simulate the tag header(s) in the buffer.  This keeps
-        # f.tell() values matching the file offsets for logging.
-        prepadding = b'\x00' * 10  # Tag header
-        prepadding += b'\x00' * extended_header.size
+        # f.tell() values matching the file offsets for logging.  The size is
+        # taken from the bytes actually read, not from the (untrusted)
+        # extended header size, which can claim up to 4 GiB in a tiny file.
+        prepadding = b'\x00' * frames_offset
         tag_buffer = BytesIO(prepadding + tag_data)
         tag_buffer.seek(len(prepadding))
 
@@ -2007,12 +2016,14 @@ def splitUnicode(data, encoding):
         if encoding == LATIN1_ENCODING or encoding == UTF_8_ENCODING:
             (d, t) = data.split(b"\x00", 1)
         elif encoding == UTF_16_ENCODING or encoding == UTF_16BE_ENCODING:
-            # Two null bytes split, but since each utf16 char is also two
-            # bytes we need to ensure we found a proper boundary.
-            (d, t) = data.split(b"\x00\x00", 1)
-            if (len(d) % 2) != 0:
-                (d, t) = data.split(b"\x00\x00\x00", 1)
-                d += b"\x00"
+            # The terminator is two null bytes on a code unit boundary. A null
+            # pair at an odd offset is made of halves of two adjacent chars.
+            end = data.find(b"\x00\x00")
+            while end != -1 and end % 2:
+                end = data.find(b"\x00\x00", end + 1)
+            if end == -1:
+                raise ValueError("missing UTF-16 terminator")
+            (d, t) = data[:end], data[end + 2:]
         else:
             raise NotImplementedError(f"Unknown ID3 encoding: {encoding}")
     except ValueError as ex:

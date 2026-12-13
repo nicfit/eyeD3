@@ -4,6 +4,7 @@ import unittest
 import zlib
 
 import deprecation
+import platform
 
 import eyed3
 from eyed3.core import Date
@@ -1181,6 +1182,23 @@ def testSortOrderConversions():
         os.remove(test_file)
 
 
+def testV23SaveDropsUnconvertibleFrame(tmp_path, caplog):
+    tag = Tag()
+    unsupported = frames.UnknownFrame(b"RGAD")
+    unsupported.data = b"legacy replaygain data"
+    tag.frame_set[unsupported.id] = unsupported
+    tag.setTextFrame(b"TIT2", "Retained title")
+
+    path = tmp_path / "unsupported-frame.id3"
+    with caplog.at_level("WARNING", logger="eyed3.id3.tag"):
+        tag.save(str(path), version=ID3_V2_3)
+
+    assert "RGAD" in caplog.text
+    loaded_tag = eyed3.load(str(path)).tag
+    assert loaded_tag.title == "Retained title"
+    assert b"RGAD" not in loaded_tag.frame_set
+
+
 def test_XDOR_TDOR_Conversions():
     test_file = "/tmp/xdortdrc.id3"
 
@@ -1240,7 +1258,6 @@ def test_TSST_Conversions():
         os.remove(test_file)
 
 
-@unittest.skipIf(not os.path.exists(DATA_D), "test requires data files")
 def testChapterExampleTag():
     tag = eyed3.load(os.path.join(DATA_D, "id3_chapters_example.mp3")).tag
 
@@ -1502,3 +1519,58 @@ def testRecordingDate_v23_single_digit_day_hour(tmpdir):
         assert af.tag.recording_date == d, (
             f"round-trip failed for {d}: got {af.tag.recording_date}"
         )
+
+
+def _syncsafe(n):
+    return bytes([(n >> 21) & 0x7f, (n >> 14) & 0x7f, (n >> 7) & 0x7f, n & 0x7f])
+
+
+def _extHeaderTag(version, tag_size, ext_size, frames_data=b""):
+    """A tag with the extended header bit set and a bogus extended header size."""
+    if version == ID3_V2_3:
+        ext = ext_size.to_bytes(4, "big") + b"\x00\x00" + b"\x00\x00\x00\x00"
+    else:
+        ext = _syncsafe(ext_size) + b"\x01\x00"
+    return (b"ID3" + bytes([version[1], 0, 0x40]) + _syncsafe(tag_size) + ext +
+            frames_data)
+
+
+@unittest.skipIf(platform.python_implementation() == "PyPy", "Not supported on PyPy")
+@pytest.mark.parametrize("version", [ID3_V2_3, ID3_V2_4])
+def testHugeExtendedHeaderSizeDoesNotAllocate(tmp_path, version):
+    import tracemalloc
+
+    import io
+
+    # ~20 bytes of data, but the headers claim a ~256 MiB tag/extended header.
+    # (A BytesIO is used since a real file's read(n) reserves n bytes up front,
+    # which tracemalloc counts even though they are never touched.)
+    fileobj = io.BytesIO(_extHeaderTag(version, 0x0FFFFFFF, 0x0FFFFFF0))
+    fileobj.name = str(tmp_path / "huge-ext-header.id3")
+
+    tracemalloc.start()
+    try:
+        Tag().parse(fileobj)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak < 10 * 1024 * 1024
+
+
+@pytest.mark.parametrize("version", [ID3_V2_3])
+def testExtendedHeaderLargerThanTag(tmp_path, version):
+    import io
+    from eyed3.id3.tag import TagException
+
+    data = _extHeaderTag(version, 100, 0xFFFFFFF0, b"\x00" * 100)
+    path = tmp_path / "ext-header-too-big.id3"
+    path.write_bytes(data)
+    with pytest.raises(TagException):
+        Tag().parse(str(path))
+
+    # File-like objects too (BytesIO.read(-n) reads everything, which then
+    # led to a multi-GiB allocation).
+    fileobj = io.BytesIO(data)
+    fileobj.name = str(path)
+    with pytest.raises(TagException):
+        Tag().parse(fileobj)
