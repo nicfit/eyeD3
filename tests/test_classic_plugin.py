@@ -45,6 +45,21 @@ def testReadEmptyMp3():
     assert out.stderr.read().find("No ID3 v1.x/v2.x tag found") != -1
 
 
+def testPrintCopyrightAndEncodedBy(tmp_path):
+    tag_file = str(tmp_path / "tag.id3")
+    tag = id3.Tag()
+    tag.copyright = "2024 Some Label"
+    tag.encoded_by = "iTunes 12.13"
+    tag.save(tag_file)
+
+    with RedirectStdStreams() as out:
+        args, _, config = main.parseCommandLine(["--no-color", tag_file])
+        assert main.main(args, config) == 0
+    sout = out.stdout.read()
+    assert "Copyright: 2024 Some Label" in sout
+    assert "Encoded by: iTunes 12.13" in sout
+
+
 class TestDefaultPlugin(unittest.TestCase):
     def __init__(self, name):
         super(TestDefaultPlugin, self).__init__(name)
@@ -889,3 +904,57 @@ def test_removeUnknownTags(audiofile, eyeD3):
     assert audiofile.tag.frame_set[b"TSSE"] and len(audiofile.tag.frame_set[b"TSSE"]) == 1
     assert audiofile.tag.frame_set[b"TSSE"][0].unknown == False
     assert audiofile.tag.unknown_frame_ids == set()
+
+
+def _makeTaggedFile(path, setup):
+    # A minimal MPEG frame so the file loads as audio without test data.
+    path.write_bytes(b"\xff\xfb\x90\x64" + b"\x00" * 413)
+    af = eyed3.load(path)
+    af.initTag(version=id3.ID3_V2_4)
+    setup(af.tag)
+    af.tag.save()
+    return eyed3.load(path)
+
+
+@pytest.mark.parametrize("filename", ["../outside.bin", "sub/../../outside.bin",
+                                      "..\\outside.bin"])
+def test_write_objects_stays_in_directory(tmp_path, eyeD3, filename):
+    out_d = tmp_path / "out" / "objects"
+    out_d.mkdir(parents=True)
+    audiofile = _makeTaggedFile(
+        tmp_path / "evil.mp3",
+        lambda tag: tag.objects.set(b"payload", "application/octet-stream",
+                                    "desc", filename))
+    eyeD3(audiofile, ["--write-objects", str(out_d)])
+
+    assert not (tmp_path / "out" / "outside.bin").exists()
+    written = list(out_d.iterdir())
+    assert len(written) == 1
+    assert written[0].read_bytes() == b"payload"
+
+
+def test_write_objects_absolute_filename(tmp_path, eyeD3):
+    out_d = tmp_path / "out"
+    out_d.mkdir()
+    target = tmp_path / "elsewhere" / "absolute.bin"
+    target.parent.mkdir()
+    audiofile = _makeTaggedFile(
+        tmp_path / "evil.mp3",
+        lambda tag: tag.objects.set(b"payload", "application/octet-stream",
+                                    "desc", str(target)))
+    eyeD3(audiofile, ["--write-objects", str(out_d)])
+
+    assert not target.exists()
+    assert [p.read_bytes() for p in out_d.iterdir()] == [b"payload"]
+
+
+def test_write_images_stays_in_directory(tmp_path, eyeD3):
+    out_d = tmp_path / "out" / "images"
+    out_d.mkdir(parents=True)
+    audiofile = _makeTaggedFile(
+        tmp_path / "evil.mp3",
+        lambda tag: tag.images.set(id3.frames.ImageFrame.FRONT_COVER,
+                                   b"\x89PNG", "image/..\\..\\outside"))
+    eyeD3(audiofile, ["--write-images", str(out_d)])
+
+    assert [p.read_bytes() for p in out_d.iterdir()] == [b"\x89PNG"]

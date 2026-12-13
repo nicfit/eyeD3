@@ -406,6 +406,27 @@ def datePicker(thing, prefer_recording_date=False):
                 thing.release_date)
 
 
+def makeSafeFileName(name, default="untitled"):
+    """Return ``name`` as a single path component.
+
+    Use this for file names that come from tag data (e.g. a GEOB filename or
+    an APIC description/mime-type) before joining them with an output
+    directory. Path separators (``/``, ``\\``, and on Windows ``:``) and NUL
+    bytes are replaced with ``_``, and names made only of dots and spaces
+    (``""``, ``"."``, ``".."``, ...) are replaced with ``default``, so the
+    result always names an entry *inside* the directory it is joined with."""
+    unsafe = ["/", "\\", "\x00"]
+    if os.name == "nt":
+        unsafe.append(":")
+    for ch in unsafe:
+        name = name.replace(ch, "_")
+    if not name.strip(". "):
+        # Empty, or only dots/spaces (".", "..", and on Windows "...", ". .")
+        # which the OS also treats as the current or parent directory.
+        name = default
+    return name
+
+
 def makeUniqueFileName(file_path, uniq=''):
     """The ``file_path`` is the desired file name, and it is returned if the
     file does not exist. In the case that it already exists the path is
@@ -414,6 +435,9 @@ def makeUniqueFileName(file_path, uniq=''):
 
     path = os.path.dirname(file_path)
     file = os.path.basename(file_path)
+    if uniq:
+        # Callers pass tag data (e.g. an image description) here.
+        uniq = makeSafeFileName(uniq)
     name, ext = os.path.splitext(file)
     count = 1
     while os.path.exists(os.path.join(path, file)):
