@@ -649,7 +649,32 @@ class FrameHeader:
             return FrameHeader._parse2_2(f, version)
 
         frame_id = f.read(4)
-        if FrameHeader._isValidFrameId(frame_id):
+        # Some writers store a v2.2 three-character ID null-padded in a
+        # v2.3+ 10-byte header (e.g. b'TP1\x00'). Map known IDs to their
+        # v2.3/v2.4 equivalents and parse normally. PIC->APIC and GEO->GEOB
+        # are excluded: their v2.2 payloads use a fixed 3-byte MIME field
+        # (see ImageFrame/ObjectFrame minor_version==2 branches), unlike
+        # the null-terminated v2.3+ payload, so mapping would garble them.
+        # PIC, GEO and unknown prefixes keep their original ID:
+        # createFrame() makes an UnknownFrame for
+        # them, FrameSet skips by data_size, and following frames survive
+        # (as with valid-but-unknown IDs) instead of breaking as padding.
+        keep_header = False
+        if (len(frame_id) == 4 and frame_id[3:] == b'\x00' and
+                FrameHeader._isValidFrameId(frame_id[:3] + b'0')):
+            from .frames import map2_2FrameId
+            mapped_id = map2_2FrameId(frame_id[:3])
+            if (mapped_id != frame_id[:3] and
+                    mapped_id not in (b'APIC', b'GEOB') and
+                    FrameHeader._isValidFrameId(mapped_id)):
+                log.warning("FrameHeader: Mapping illegal v2.2 frame ID "
+                            "%s to %s" % (frame_id, mapped_id))
+                frame_id = mapped_id
+            else:
+                core.parseError(FrameException(
+                    "FrameHeader: Illegal Frame ID: %s" % frame_id))
+            keep_header = True
+        if keep_header or FrameHeader._isValidFrameId(frame_id):
             log.debug("FrameHeader [id]: %s (0x%x%x%x%x)" %
                       (frame_id, frame_id[0], frame_id[1], frame_id[2], frame_id[3]))
             frame_header = FrameHeader(frame_id, version)
