@@ -81,7 +81,7 @@ Features
 * `eyeD3` : Command-line tool driver script that supports plugins.
 * Easy ID3 editing/viewing of audio metadata from the command-line.
 * Plugins for: Tag to string formatting (display), album fixing (fixup),
-  cover art downloading (art), collection stats (stats),
+  cover art downloading (art), podcast feed URLs (itunes-podcast), collection stats (stats),
   and json/yaml/jabber/nfo output formats, and more included.
 * Support for ID3 versions 1.x, 2.2 (read-only), 2.3, and 2.4.
 * Support for the MP3 audio format exposing details such as play time, bit
