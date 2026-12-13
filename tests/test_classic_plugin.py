@@ -45,6 +45,21 @@ def testReadEmptyMp3():
     assert out.stderr.read().find("No ID3 v1.x/v2.x tag found") != -1
 
 
+def testPrintCopyrightAndEncodedBy(tmp_path):
+    tag_file = str(tmp_path / "tag.id3")
+    tag = id3.Tag()
+    tag.copyright = "2024 Some Label"
+    tag.encoded_by = "iTunes 12.13"
+    tag.save(tag_file)
+
+    with RedirectStdStreams() as out:
+        args, _, config = main.parseCommandLine(["--no-color", tag_file])
+        assert main.main(args, config) == 0
+    sout = out.stdout.read()
+    assert "Copyright: 2024 Some Label" in sout
+    assert "Encoded by: iTunes 12.13" in sout
+
+
 class TestDefaultPlugin(unittest.TestCase):
     def __init__(self, name):
         super(TestDefaultPlugin, self).__init__(name)
