@@ -7,10 +7,10 @@ charset-normalizer==3.5.3
 deprecation==2.1.0
 filetype==1.2.0
 h11==0.16.0; sys_platform != "emscripten"
-httpcore2==2.17.1; sys_platform != "emscripten"
-httpx2==2.17.1
+httpcore2==2.18.1; sys_platform != "emscripten"
+httpx2==2.18.1
 httpx2-jsfetch==1.0; sys_platform == "emscripten" and python_version >= "3.12"
-idna==3.21
+idna==3.22
 packaging==26.4
 pillow==13.0.0
 pylast==7.3.0
