@@ -336,3 +336,17 @@ def test_ObjectFrame_no_mimetype(audiofile, id3tag):
         file = eyed3.load(audiofile.path)
         assert mock.call_count == 1
         assert file
+
+
+def test_ImageFrame_makeFileName_stays_in_directory():
+    img = ImageFrame(image_data=b"\x89PNG", mime_type="image/png",
+                     picture_type=ImageFrame.FRONT_COVER)
+    assert img.makeFileName() == "FRONT_COVER.png"
+    assert img.makeFileName("cover") == "cover.png"
+
+    # Names (e.g. from a tag description) and mime-types come from the tag.
+    assert "/" not in img.makeFileName("../../evil")
+    assert "/" not in img.makeFileName("/tmp/evil")
+    assert "\\" not in img.makeFileName("..\\..\\evil")
+    img.mime_type = "image/..\\..\\evil"
+    assert "\\" not in img.makeFileName()
