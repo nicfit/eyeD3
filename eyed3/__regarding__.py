@@ -22,13 +22,13 @@ class Version:
 
 
 project_name = "eyeD3"
-version = "0.9.10"
+version = "0.9.11"
 version_info = Version(
-    0, 9, 10,
+    0, 9, 11,
     None,
     None,
     None,
-    "Injustice System!",
+    "Uno II",
 )
 
 author = "Travis Shirk"

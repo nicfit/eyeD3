@@ -3,6 +3,26 @@ Release History
 
 .. :changelog:
 
+v0.9.11 (2026-12-12) : Uno II
+-----------------------------
+
+* Drop unconvertible ID3 frames with a warning by @anntnzrb in https://github.com/nicfit/eyeD3/pull/717
+* Fix UTF-16 string splitting on null pairs that straddle two characters by @vefose in https://github.com/nicfit/eyeD3/pull/718
+* Show TCOP and TENC frames in the classic tag display by @TejasLamba2006 in https://github.com/nicfit/eyeD3/pull/719
+* Set and repair the iTunes podcast feed URL by @gezerui888 in https://github.com/nicfit/eyeD3/pull/720
+* Map null-padded v2.2 frame IDs instead of discarding the rest of the tag by @cloph-dsp in https://github.com/nicfit/eyeD3/pull/721
+* Path traversal fixes (Marco Heite) in https://github.com/nicfit/eyeD3/commit/e21bf00713ddae102c295cd6f0e4459eaaa985a7
+
+New Contributors:
+
+* @anntnzrb made their first contribution in https://github.com/nicfit/eyeD3/pull/717
+* @vefose made their first contribution in https://github.com/nicfit/eyeD3/pull/718
+* @TejasLamba2006 made their first contribution in https://github.com/nicfit/eyeD3/pull/719
+* @gezerui888 made their first contribution in https://github.com/nicfit/eyeD3/pull/720
+* @cloph-dsp made their first contribution in https://github.com/nicfit/eyeD3/pull/721
+
+**Full Changelog**: https://github.com/nicfit/eyeD3/compare/v0.9.10...0.9.11
+
 v0.9.10 (2026-12-02) : Injustice System!
 ----------------------------------------
 
