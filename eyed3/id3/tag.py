@@ -1975,7 +1975,11 @@ class TagTemplate(string.Template):
 
         name = self.pattern.sub(convert, self.template)
         if self._path_friendly:
-            name = name.replace("/", self._path_friendly)
+            seps = {"/", os.sep, os.altsep} - {None}
+            if os.name == "nt":
+                seps.add(":")  # drive-relative paths, alternate data streams
+            for sep in seps:
+                name = name.replace(sep, self._path_friendly)
         return name
 
     safe_substitute = substitute

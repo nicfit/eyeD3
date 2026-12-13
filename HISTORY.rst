@@ -15,7 +15,7 @@ v0.9.10 (2026-12-02) : Injustice System!
 * Skip malformed APIC frames without aborting tag parsing by @fbirds5230 in https://github.com/nicfit/eyeD3/pull/702
 * Retain tag metadata after corrupt compressed frames or truncated headers by @Aschenbath in https://github.com/nicfit/eyeD3/pull/714
 * fix: Bounded zlib decompression by @nicfit in https://github.com/nicfit/eyeD3/pull/716
-* * Fix VBRI header detection so VBR duration uses its frame count by @kevincommits in https://github.com/nicfit/eyeD3/pull/715
+* Fix VBRI header detection so VBR duration uses its frame count by @kevincommits in https://github.com/nicfit/eyeD3/pull/715
 
 * build(deps): bump certifi from 2025.11.12 to 2026.10.18 in /requirements by @dependabot[bot] in https://github.com/nicfit/eyeD3/pull/703
 * build(deps): bump urllib3 from 2.6.3 to 2.8.0 in /requirements by @dependabot[bot] in https://github.com/nicfit/eyeD3/pull/706

@@ -1,3 +1,4 @@
+import os
 from unittest.mock import MagicMock, call
 
 import eyed3.utils.console
@@ -117,3 +118,27 @@ def test_walk(tmpdir):
     handler.handleFile.assert_has_calls([call(str(f3)), call(str(f2))], any_order=True)
     handler.handleDirectory.assert_has_calls([call(str(d3), [f3.basename, f2.basename])],
                                              any_order=True)
+
+
+def test_makeSafeFileName():
+    from eyed3.utils import makeSafeFileName
+
+    assert makeSafeFileName("cover.jpg") == "cover.jpg"
+    assert makeSafeFileName("Re: Nothing.txt").startswith("Re")
+    assert makeSafeFileName("../../etc/x") == ".._.._etc_x"
+    assert makeSafeFileName("/tmp/x") == "_tmp_x"
+    assert makeSafeFileName("..\\..\\x") == ".._.._x"
+    assert makeSafeFileName("a\x00b") == "a_b"
+    for name in ("", ".", "..", "...", " ", ". ."):
+        assert makeSafeFileName(name) == "untitled"
+        assert makeSafeFileName(name, default="obj") == "obj"
+
+
+def test_makeUniqueFileName_uniq_stays_in_directory(tmp_path):
+    from eyed3.utils import makeUniqueFileName
+
+    (tmp_path / "cover.png").write_bytes(b"1")
+    (tmp_path / "cover_").mkdir()
+    unique = makeUniqueFileName(str(tmp_path / "cover.png"), uniq="/../../escaped")
+    assert os.path.dirname(unique) == str(tmp_path)
+    assert not os.path.exists(unique)
