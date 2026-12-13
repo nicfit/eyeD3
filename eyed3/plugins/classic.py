@@ -7,7 +7,7 @@ from argparse import ArgumentTypeError
 
 from eyed3.plugins import LoaderPlugin
 from eyed3 import core, id3, mp3
-from eyed3.utils import makeUniqueFileName, b, formatTime
+from eyed3.utils import makeUniqueFileName, makeSafeFileName, b, formatTime
 from eyed3.utils.console import (
     printMsg, printError, printWarning, boldText,
 )
@@ -548,7 +548,9 @@ optional. For example, 2012-03 is valid, 2012--12 is not.
             name_str += ".%s" % obj_frame.mime_type.split("/")[1]
         if suffix:
             name_str += suffix
-        return name_str
+        # The filename/description come from the tag, never let them name a
+        # path outside of the output directory.
+        return makeSafeFileName(name_str)
 
     def printTag(self, tag):
         if isinstance(tag, id3.Tag):
