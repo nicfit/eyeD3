@@ -1354,12 +1354,12 @@ class Tag(core.Tag):
             rvad.adjustments = adj
             converted_frames.append(rvad)
 
-        # Raise an error for frames that could not be converted.
-        if len(flist) != 0:
+        # Frames left over after known conversions are not compatible with the
+        # target version. Drop them rather than aborting the save.
+        if flist:
             unconverted = ", ".join([f.id.decode("ascii") for f in flist])
-            if version[0] != 1:
-                raise TagException("Unable to convert the following frames to "
-                                   f"version {versionToString(version)}: {unconverted}")
+            log.warning("Dropping frames that cannot be converted to "
+                        f"version {versionToString(version)}: {unconverted}")
 
         # Some frames in converted_frames may replace/edit frames in std_frames.
         for cframe in converted_frames:
@@ -1975,7 +1975,11 @@ class TagTemplate(string.Template):
 
         name = self.pattern.sub(convert, self.template)
         if self._path_friendly:
-            name = name.replace("/", self._path_friendly)
+            seps = {"/", os.sep, os.altsep} - {None}
+            if os.name == "nt":
+                seps.add(":")  # drive-relative paths, alternate data streams
+            for sep in seps:
+                name = name.replace(sep, self._path_friendly)
         return name
 
     safe_substitute = substitute

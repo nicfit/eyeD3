@@ -338,6 +338,20 @@ def test_ObjectFrame_no_mimetype(audiofile, id3tag):
         assert file
 
 
+def test_ImageFrame_makeFileName_stays_in_directory():
+    img = ImageFrame(image_data=b"\x89PNG", mime_type="image/png",
+                     picture_type=ImageFrame.FRONT_COVER)
+    assert img.makeFileName() == "FRONT_COVER.png"
+    assert img.makeFileName("cover") == "cover.png"
+
+    # Names (e.g. from a tag description) and mime-types come from the tag.
+    assert "/" not in img.makeFileName("../../evil")
+    assert "/" not in img.makeFileName("/tmp/evil")
+    assert "\\" not in img.makeFileName("..\\..\\evil")
+    img.mime_type = "image/..\\..\\evil"
+    assert "\\" not in img.makeFileName()
+        
+
 @pytest.mark.parametrize("encoding", [UTF_16_ENCODING, UTF_16BE_ENCODING])
 @pytest.mark.parametrize("desc,text", [
     # In UTF-16LE an ASCII char followed by U+4E00 or U+3000 (bytes 00 XX)
@@ -358,3 +372,4 @@ def test_splitUnicode_utf16_alignment(encoding, desc, text):
 
     assert d.decode(codec) == desc
     assert t.decode(codec) == text
+    
