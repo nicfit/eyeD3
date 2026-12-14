@@ -1814,6 +1814,7 @@ class FrameSet(dict):
     def __init__(self):
         dict.__init__(self)
         self._unknown_frame_ids = set()
+        self._frame_order = []
 
     def parse(self, f, tag_header, extended_header):
         """Read frames starting from the current read position of the file
@@ -1916,18 +1917,34 @@ class FrameSet(dict):
             self[fid].append(frame)
         else:
             dict.__setitem__(self, fid, [frame])
+        self._frame_order.append(frame)
+
+    def clear(self):
+        dict.clear(self)
+        self._frame_order.clear()
+
+    def __delitem__(self, fid):
+        dict.__delitem__(self, fid)
+        self._frame_order = [f for f in self._frame_order if f.id != fid]
 
     @property
     def unknown_frame_ids(self):
         return self._unknown_frame_ids
 
     def getAllFrames(self):
-        """Return all the frames in the set as a list. The list is sorted
-        in an arbitrary but consistent order."""
+        """Return all the frames in the set as a list, in the order they
+        were added to the set (i.e. file order for a parsed tag)."""
+        present = {id(f) for flist in self.values() for f in flist}
         frames = []
+        for f in self._frame_order:
+            if id(f) in present:
+                frames.append(f)
+                present.discard(id(f))
+        # Frames appended directly to a frame list bypass __setitem__, so
+        # they have no recorded position; include them after ordered ones.
+        seen = {id(f) for f in frames}
         for flist in list(self.values()):
-            frames += flist
-        frames.sort()
+            frames += [f for f in flist if id(f) not in seen]
         return frames
 
     @requireBytes(1)
