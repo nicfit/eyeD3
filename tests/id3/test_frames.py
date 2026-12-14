@@ -11,7 +11,8 @@ from eyed3.id3 import (LATIN1_ENCODING, UTF_8_ENCODING, UTF_16_ENCODING,
 from eyed3.id3 import ID3_V1_0, ID3_V1_1, ID3_V2_3, ID3_V2_4
 from eyed3.id3.frames import (Frame, TextFrame, FrameHeader, ImageFrame,
                               LanguageCodeMixin, ObjectFrame, TermsOfUseFrame,
-                              DEFAULT_LANG, TOS_FID, OBJECT_FID, splitUnicode)
+                              DEFAULT_LANG, TOS_FID, OBJECT_FID, splitUnicode, FrameSet,
+                              CommentFrame)
 from .. import DATA_D
 
 
@@ -373,3 +374,18 @@ def test_splitUnicode_utf16_alignment(encoding, desc, text):
     assert d.decode(codec) == desc
     assert t.decode(codec) == text
     
+
+
+def test_getAllFrames_insertion_order():
+    frame_set = FrameSet()
+    frames = [TextFrame(b"TIT2", text="title"),
+              CommentFrame(description="a", text="first"),
+              TextFrame(b"TPE1", text="artist"),
+              CommentFrame(description="b", text="second")]
+    for frame in frames:
+        frame_set[frame.id] = frame
+    assert frame_set.getAllFrames() == frames
+
+    # Deleted frames drop out, the rest keep their order.
+    del frame_set[b"TIT2"]
+    assert frame_set.getAllFrames() == frames[1:]
