@@ -1811,6 +1811,7 @@ class PopularitiesAccessor(AccessorBase):
         super().__init__(frames.POPULARITY_FID, fs, match_func)
 
     def set(self, email, rating, play_count):
+        email = b(email)
         flist = self._fs[frames.POPULARITY_FID] or []
         for popm in flist:
             if popm.email == email:
@@ -1825,10 +1826,10 @@ class PopularitiesAccessor(AccessorBase):
         return popm
 
     def remove(self, email):
-        return super().remove(email)
+        return super().remove(b(email))
 
     def get(self, email):
-        return super().get(email)
+        return super().get(b(email))
 
 
 class ChaptersAccessor(AccessorBase):
