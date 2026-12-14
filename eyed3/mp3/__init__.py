@@ -69,7 +69,7 @@ class Mp3AudioInfo(core.AudioInfo):
             except headers.Mp3Exception as ex:
                 log.debug("Invalid mp3 header: %s" % str(ex))
                 # keep looking...
-                start_offset += 4
+                start_offset = header_pos + 1
 
         file_obj.seek(header_pos)
         mp3_frame = file_obj.read(self.mp3_header.frame_length)

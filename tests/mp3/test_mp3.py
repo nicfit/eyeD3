@@ -72,6 +72,52 @@ def testFindHeader():
     assert header_int == 0xfffb9064
 
 
+def testFindHeaderNonZeroStartWithFalseSync():
+    from eyed3.mp3.headers import findHeader
+
+    buffer = BytesIO(b"\x00" * 1000 +
+                     b"\xff\x00\x00\x00" +
+                     b"\x00" * 16 +
+                     b"\xff\xfb\x90\x64" +
+                     b"\x00" * 512)
+    (offset, header_int, header_bytes) = findHeader(buffer, 1000)
+    assert offset == 1020
+    assert header_int == 0xfffb9064
+    assert header_bytes == b"\xff\xfb\x90\x64"
+
+
+def testFindHeaderAdjacentAfterFalseSync():
+    from eyed3.mp3.headers import findHeader
+
+    buffer = BytesIO(b"\xff\xff\xfb\x90\x64" + b"\x00" * 100)
+    (offset, header_int, header_bytes) = findHeader(buffer, 0)
+    assert offset == 1
+    assert header_int == 0xfffb9064
+    assert header_bytes == b"\xff\xfb\x90\x64"
+
+
+def testFindHeaderAcrossChunkBoundary():
+    from eyed3.mp3.headers import findHeader
+
+    buffer = BytesIO(b"\x00" * 8190 + b"\xff\xfb\x90\x64" + b"\x00" * 100)
+    (offset, header_int, header_bytes) = findHeader(buffer, 0)
+    assert offset == 8190
+    assert header_int == 0xfffb9064
+    assert header_bytes == b"\xff\xfb\x90\x64"
+
+
+def testMp3AudioInfoRetryAfterInvalidEmphasis(tmp_path):
+    id3_tag = b"ID3\x03\x00\x00\x00\x00\x01\x00" + b"\x00" * 128
+    valid_frame = b"\xff\xfb\x90\x00" + b"\x00" * 413
+    mp3_file = tmp_path / "retry.mp3"
+    mp3_file.write_bytes(id3_tag + b"\xff\xfb\x90" + valid_frame)
+
+    audio_file = eyed3.load(mp3_file)
+    assert audio_file.info is not None
+    assert audio_file.info.mp3_header.bit_rate == 128
+    assert audio_file.info.sample_freq == 44100
+
+
 def testVbriHeader(tmp_path):
     import struct
 
