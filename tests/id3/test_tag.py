@@ -454,6 +454,13 @@ def testTagBPM():
     assert tag.bpm == 191
     assert len(tag.frame_set[b"TBPM"]) == 1
 
+    # Clearing with None removes the frame, and is a no-op when unset.
+    tag.bpm = None
+    assert tag.bpm is None
+    assert not tag.frame_set[b"TBPM"]
+    tag.bpm = None
+    assert tag.bpm is None
+
 
 def testTagPlayCount():
     tag = Tag()
@@ -470,6 +477,10 @@ def testTagPlayCount():
     tag.play_count *= 5
     assert tag.play_count == 5
 
+    tag.play_count = None
+    assert tag.play_count is None
+
+    # Clearing an already-unset play count is a no-op.
     tag.play_count = None
     assert tag.play_count is None
 
@@ -1038,6 +1049,10 @@ def testTagUrls():
     assert (tag.artist_url == url)
     tag.artist_url = url2
     assert (tag.artist_url == url2)
+    tag.artist_url = None
+    assert (tag.artist_url is None)
+
+    # Clearing an already-unset URL is a no-op.
     tag.artist_url = None
     assert (tag.artist_url is None)
 
