@@ -1126,6 +1126,38 @@ def testTagUniqIdsUnicode():
     assert len(tag.unique_file_ids) == 1
     assert (tag.unique_file_ids.get("http://eyed3.nicfit.net").uniq_id == b"4321")
 
+def testTagPopularitiesStrEmail():
+    """str emails must update/get/remove like bytes (email is stored as bytes)."""
+    tag = Tag()
+
+    assert len(tag.popularities) == 0
+    tag.popularities.set("user@ex.com", 100, 1)
+    assert len(tag.popularities) == 1
+    assert tag.popularities.get("user@ex.com").rating == 100
+    assert tag.popularities.get(b"user@ex.com").count == 1
+
+    # Second set with the same str email must update, not duplicate
+    tag.popularities.set("user@ex.com", 200, 5)
+    assert len(tag.popularities) == 1
+    assert tag.popularities.get("user@ex.com").rating == 200
+    assert tag.popularities.get("user@ex.com").count == 5
+
+    removed = tag.popularities.remove("user@ex.com")
+    assert removed is not None
+    assert len(tag.popularities) == 0
+
+
+def testTagPopularitiesBytesEmail():
+    tag = Tag()
+    tag.popularities.set(b"a@b.c", 10, 2)
+    assert tag.popularities.get(b"a@b.c").rating == 10
+    tag.popularities.set(b"a@b.c", 11, 3)
+    assert len(tag.popularities) == 1
+    assert tag.popularities.get("a@b.c").count == 3
+    assert tag.popularities.remove(b"a@b.c") is not None
+    assert len(tag.popularities) == 0
+
+
 def testTagUserUrls():
     tag = Tag()
 
