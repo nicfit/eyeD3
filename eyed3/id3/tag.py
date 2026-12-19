@@ -402,6 +402,10 @@ class Tag(core.Tag):
         return bpm
 
     def _setBpm(self, bpm):
+        if bpm is None:
+            if frames.BPM_FID in self.frame_set:
+                del self.frame_set[frames.BPM_FID]
+            return
         assert bpm >= 0
         self.setTextFrame(frames.BPM_FID, str(bpm))
 
@@ -418,7 +422,8 @@ class Tag(core.Tag):
     @play_count.setter
     def play_count(self, count):
         if count is None:
-            del self.frame_set[frames.PLAYCOUNT_FID]
+            if frames.PLAYCOUNT_FID in self.frame_set:
+                del self.frame_set[frames.PLAYCOUNT_FID]
             return
 
         if count < 0:
@@ -765,11 +770,11 @@ class Tag(core.Tag):
         if fid not in frames.URL_FIDS:
             raise ValueError("Invalid URL frame-id")
 
-        if self.frame_set[fid]:
-            if not url:
+        if not url:
+            if self.frame_set[fid]:
                 del self.frame_set[fid]
-            else:
-                self.frame_set[fid][0].url = url
+        elif self.frame_set[fid]:
+            self.frame_set[fid][0].url = url
         else:
             self.frame_set[fid] = frames.UrlFrame(fid, url)
 
