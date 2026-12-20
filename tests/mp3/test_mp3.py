@@ -116,6 +116,36 @@ def testBasicVbrMp3():
     assert audio_file.tag is None
 
 
+def testHeaderWithCopyrightFlag():
+    from eyed3.mp3.headers import headerWithCopyrightFlag
+
+    header = 0xfffb9064
+    assert (header >> 3) & 0x1 == 0
+    set_header = headerWithCopyrightFlag(header, True)
+    assert (set_header >> 3) & 0x1 == 1
+    # Only the copyright bit changed.
+    assert set_header == (header | 0x08)
+    assert headerWithCopyrightFlag(set_header, False) == header
+
+
+def testSetFirstFrameCopyrightFlag():
+    from eyed3.mp3.headers import setFirstFrameCopyrightFlag
+
+    buffer = BytesIO(b"\x11\x12\x23" + b"\xff\xfb\x90\x64" + b"\x00" * 16)
+    assert setFirstFrameCopyrightFlag(buffer, True)
+    buffer.seek(0)
+    data = buffer.read()
+    assert data[6] == 0x6c  # 0x64 | 0x08
+
+    assert setFirstFrameCopyrightFlag(buffer, False, start_pos=3)
+    buffer.seek(0)
+    assert buffer.read()[6] == 0x64
+
+    # No valid header: nothing patched.
+    buffer = BytesIO(b"\x00" * 1024)
+    assert not setFirstFrameCopyrightFlag(buffer, True)
+
+
 @deprecation.fail_if_not_removed
 def test_compute_time_from_frame_deprecation():
     from eyed3.mp3.headers import compute_time_per_frame

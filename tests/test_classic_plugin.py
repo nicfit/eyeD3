@@ -60,6 +60,54 @@ def testPrintCopyrightAndEncodedBy(tmp_path):
     assert "Encoded by: iTunes 12.13" in sout
 
 
+def testPrintPurchaseDate(tmp_path):
+    tag_file = str(tmp_path / "tag.id3")
+    tag = id3.Tag()
+    tag.purchase_date = "2020-01-02"
+    tag.save(tag_file)
+
+    with RedirectStdStreams() as out:
+        args, _, config = main.parseCommandLine(["--no-color", tag_file])
+        assert main.main(args, config) == 0
+    assert "purchase date: 2020-01-02" in out.stdout.read()
+
+
+def testCopyrightPurchaseDateAndFlagCli(tmp_path, eyeD3):
+    # Minimal MPEG frame (\xff\xfb\x90\x64) has copyright flag 0.
+    audiofile = _makeTaggedFile(tmp_path / "song.mp3", lambda tag: None)
+    assert audiofile.info.mp3_header.copyright == 0
+
+    audiofile = eyeD3(audiofile, ["--copyright=2024 Some Label",
+                                  "--purchase-date=2020-01-02"])
+    assert audiofile.tag.copyright == "2024 Some Label"
+    assert str(audiofile.tag.purchase_date) == "2020-01-02"
+    # Saving with a non-empty TCOP sets the MPEG copyright flag.
+    assert audiofile.info.mp3_header.copyright == 1
+
+    with RedirectStdStreams() as out:
+        args, _, config = main.parseCommandLine(["--no-color", audiofile.path])
+        assert main.main(args, config) == 0
+    sout = out.stdout.read()
+    assert "Copyright flag: True" in sout
+    assert "purchase date: 2020-01-02" in sout
+    assert "Copyright: 2024 Some Label" in sout
+
+    # An explicit flag override wins over the TCOP sync.
+    audiofile = eyeD3(audiofile, ["--no-copyright-flag"])
+    assert audiofile.info.mp3_header.copyright == 0
+    assert audiofile.tag.copyright == "2024 Some Label"
+
+    # Clearing the copyright notice clears the flag on save.
+    audiofile = eyeD3(audiofile, ["--copyright=", "--copyright-flag"])
+    assert audiofile.tag.copyright is None
+    assert audiofile.info.mp3_header.copyright == 1
+    audiofile = eyeD3(audiofile, ["--title=Cleared"])
+    assert audiofile.info.mp3_header.copyright == 0
+
+    audiofile = eyeD3(audiofile, ["--purchase-date="])
+    assert audiofile.tag.purchase_date is None
+
+
 class TestDefaultPlugin(unittest.TestCase):
     def __init__(self, name):
         super(TestDefaultPlugin, self).__init__(name)

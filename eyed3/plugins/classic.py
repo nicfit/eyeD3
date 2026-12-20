@@ -306,8 +306,19 @@ optional. For example, 2012-03 is valid, 2012--12 is not.
                           metavar="DATE", help=ARGS_HELP["--encoding-date"])
         gid3.add_argument("--tagging-date", type=DateArg, dest="tagging_date",
                           metavar="DATE", help=ARGS_HELP["--tagging-date"])
+        gid3.add_argument("--purchase-date", type=DateArg, dest="purchase_date",
+                          metavar="DATE", help=ARGS_HELP["--purchase-date"])
 
         # Misc
+        gid3.add_argument("--copyright", action="store",
+                          dest="copyright", metavar="STRING",
+                          help=ARGS_HELP["--copyright"])
+        gid3.add_argument("--copyright-flag", action="store_true",
+                          dest="copyright_flag", default=None,
+                          help=ARGS_HELP["--copyright-flag"])
+        gid3.add_argument("--no-copyright-flag", action="store_false",
+                          dest="copyright_flag",
+                          help=ARGS_HELP["--no-copyright-flag"])
         gid3.add_argument("--publisher", action="store",
                           dest="publisher", metavar="STRING",
                           help=ARGS_HELP["--publisher"])
@@ -508,7 +519,8 @@ optional. For example, 2012-03 is valid, 2012--12 is not.
                     version=version, encoding=self.args.text_encoding,
                     backup=self.args.backup,
                     preserve_file_time=self.args.preserve_file_time,
-                    max_padding=max_padding)
+                    max_padding=max_padding,
+                    copyright_flag=getattr(self.args, "copyright_flag", None))
 
         if self.args.rename_pattern:
             # Handle file renaming.
@@ -535,8 +547,11 @@ optional. For example, 2012-03 is valid, 2012--12 is not.
                      (formatTime(info.time_secs),
                       info.mp3_header.version,
                       "I" * info.mp3_header.layer,
-                      info.bit_rate_str,
-                      info.mp3_header.sample_freq, info.mp3_header.mode))
+                       info.bit_rate_str,
+                       info.mp3_header.sample_freq, info.mp3_header.mode))
+            if info.mp3_header is not None and info.mp3_header.copyright is not None:
+                printMsg(boldText("Copyright flag: ") +
+                         str(bool(info.mp3_header.copyright)))
             printMsg(self._getHardRule(self.terminal_width))
 
     @staticmethod
@@ -583,6 +598,7 @@ optional. For example, 2012-03 is valid, 2012--12 is not.
                     (tag.recording_date, "recording date"),
                     (tag.encoding_date, "encoding date"),
                     (tag.tagging_date, "tagging date"),
+                    (tag.purchase_date, "purchase date"),
                    ]:
                 if date:
                     printMsg("%s: %s" % (boldText(date_label), str(date)))
@@ -629,6 +645,14 @@ optional. For example, 2012-03 is valid, 2012--12 is not.
             # TCOP
             if tag.copyright:
                 printMsg("%s %s" % (boldText("Copyright:"), tag.copyright))
+
+            # OWNE (purchase price/seller; purchase date is printed above)
+            if tag.purchase_price_paid:
+                printMsg("%s %s" % (boldText("Purchase price:"),
+                                   tag.purchase_price_paid))
+            if tag.purchase_seller:
+                printMsg("%s %s" % (boldText("Purchase seller:"),
+                                   tag.purchase_seller))
 
             # TENC
             if tag.encoded_by:
@@ -828,7 +852,10 @@ optional. For example, 2012-03 is valid, 2012--12 is not.
                                           self.args.encoding_date)),
                 ("tagging date", partial(tag._setTaggingDate,
                                          self.args.tagging_date)),
+                ("purchase date", partial(tag._setPurchaseDate,
+                                          self.args.purchase_date)),
                 ("beats per minute", partial(tag._setBpm, self.args.bpm)),
+                ("copyright", partial(tag._setCopyright, self.args.copyright)),
                 ("publisher", partial(tag._setPublisher, self.args.publisher)),
                 ("composer", partial(tag._setComposer, self.args.composer)),
                 ("orig-artist", partial(tag._setOrigArtist, self.args.orig_artist)),
@@ -837,6 +864,13 @@ optional. For example, 2012-03 is valid, 2012--12 is not.
                 printWarning("Setting %s: %s" % (what, setFunc.args[0]))
                 setFunc()
                 retval = True
+
+        # --copyright-flag/--no-copyright-flag alone must still save, so the
+        # MPEG header bit in Tag.save() is rewritten.
+        if getattr(self.args, "copyright_flag", None) is not None:
+            printWarning("Setting MPEG copyright flag: %s" %
+                         bool(self.args.copyright_flag))
+            retval = True
 
         def _checkNumberedArgTuples(curr, new):
             n = None
@@ -1076,6 +1110,15 @@ ARGS_HELP = {
         "--recording-date": "Set the date the track/album was recorded",
         "--encoding-date": "Set the date the file was encoded",
         "--tagging-date": "Set the date the file was tagged",
+        "--purchase-date": "Set the date the file was purchased (OWNE frame). "
+                           "An empty value clears it.",
+        "--copyright": "Set the copyright notice (TCOP frame). An empty "
+                       "value clears it.",
+        "--copyright-flag": "Set the MPEG audio copyright flag in the first "
+                            "frame header. By default it is set when a "
+                            "copyright notice is present and cleared otherwise.",
+        "--no-copyright-flag": "Clear the MPEG audio copyright flag in the "
+                               "first frame header.",
 
         "--comment": "Set a comment. In ID3 tags this is the comment with "
                      "an empty description. See --add-comment to add multiple "

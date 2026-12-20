@@ -101,6 +101,40 @@ def findHeader(fp, start_pos=0):
     return None, None, None
 
 
+# Copyright bit in a 32-bit MPEG audio frame header: bit 3 of the
+# least significant byte (byte 3), i.e. ``(header >> 3) & 0x1``.
+COPYRIGHT_FLAG_MASK = 0x08
+
+
+def headerWithCopyrightFlag(header, value):
+    """Return the MPEG audio frame header ``header`` (an int) with its
+    copyright bit set to ``value``."""
+    if value:
+        return header | COPYRIGHT_FLAG_MASK
+    return header & ~COPYRIGHT_FLAG_MASK
+
+
+def setFirstFrameCopyrightFlag(fp, value, start_pos=0):
+    """Set or clear the copyright bit of the first valid MPEG audio
+    frame header found in ``fp`` at or after ``start_pos``.
+
+    ``fp`` must be open for reading and writing. Only the first frame
+    header is patched; that is the header reported by
+    ``Mp3AudioInfo`` and by tools such as exiftool. Returns ``True``
+    if a valid header was found and patched, ``False`` otherwise
+    (e.g. a file containing only an ID3 tag)."""
+    pos, header, _header_bytes = findHeader(fp, start_pos)
+    if header is None:
+        return False
+
+    new_header = headerWithCopyrightFlag(header, value)
+    if new_header != header:
+        fp.seek(pos + 3)
+        fp.write(bytes([new_header & 0xFF]))
+        fp.flush()
+    return True
+
+
 def timePerFrame(mp3_header, vbr):
     """Computes the number of seconds per mp3 frame. It can be used to
     compute overall playtime and bitrate. The mp3 layer and sample
