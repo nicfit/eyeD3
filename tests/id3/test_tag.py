@@ -926,6 +926,24 @@ def testTagPrivates():
     assert tag.objects.remove("Callahan") is None
 
 
+@pytest.mark.parametrize("version", [ID3_V2_3, ID3_V2_4])
+def testCopyTrackAndDiscNumbers(tmp_path, version):
+    source = Tag()
+    source.track_num = (3, 12)
+    source.disc_num = (2, None)
+
+    target = Tag()
+    target.track_num = source.track_num
+    target.disc_num = source.disc_num
+    path = str(tmp_path / "copy.id3")
+    target.save(path, version=version)
+
+    saved = Tag()
+    assert saved.parse(path)
+    assert saved.track_num == (3, 12)
+    assert saved.disc_num == (2, None)
+
+
 def testTagDiscNum():
     tag = Tag()
 
