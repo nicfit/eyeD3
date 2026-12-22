@@ -129,15 +129,29 @@ def test_Date():
         assert d.second is None
         assert str(d) == "1965-03-06T23:20"
 
-    for d in [Date(1965, 3, 6, 23, 20),
-              Date(year=1965, month=3, day=6, hour=23, minute=20),
-              Date.parse("1965-3-6T23:20")]:
+    for d in [Date(1965, 3, 6, 23, 20, 45),
+              Date(year=1965, month=3, day=6, hour=23, minute=20, second=45),
+              Date.parse("1965-3-6T23:20:45")]:
         assert d.year == 1965
         assert d.month == 3
         assert d.day == 6
         assert d.hour == 23
         assert d.minute == 20
-        assert str(d) == "1965-03-06T23:20"
+        assert d.second == 45
+        assert str(d) == "1965-03-06T23:20:45"
+        assert Date.parse(str(d)) == d
+
+    # A year-less February 29 (TDAT) is valid; it occurs in leap years.
+    assert str(Date(month=2, day=29)) == "D29-02"
+    assert Date.parse("D29-02") == Date(month=2, day=29)
+    with pytest.raises(ValueError):
+        Date(2019, 2, 29)
+
+    # Fields that __str__ cannot represent must not be silently dropped.
+    with pytest.raises(ValueError):
+        Date(2020, day=15)
+    with pytest.raises(ValueError):
+        Date(hour=5, second=3)
 
     with pytest.raises(ValueError):
         Date.parse("")

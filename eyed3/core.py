@@ -285,9 +285,15 @@ class Date:
 
     def __init__(self, year=None, month=None, day=None,
                  hour=None, minute=None, second=None):
-        # Validate with datetime
+        if day is not None and month is None:
+            raise ValueError("day requires a month")
+        if second is not None and minute is None:
+            raise ValueError("second requires a minute")
+
+        # Validate with datetime. The dummy year must be a leap year so a
+        # year-less February 29 (e.g. from a TDAT frame) is not rejected.
         from datetime import datetime
-        _ = datetime(year if year is not None else 1899,
+        _ = datetime(year if year is not None else 2000,
                      month if month is not None else 1,
                      day if day is not None else 1,
                      hour if hour is not None else 0,
@@ -444,7 +450,9 @@ class Date:
         c = ":"
         if self.minute is not None:
             s += c + "%s" % str(self.minute).rjust(2, '0')
-        return s  # We send either a YYYY-mm-ddTHH:MM, or just a THH:MM (for 'TIME')
+            if self.second is not None:
+                s += c + "%s" % str(self.second).rjust(2, '0')
+        return s  # YYYY-mm-ddTHH:MM[:SS], or just THH:MM[:SS] (for 'TIME')
 
 
 def parseError(ex) -> None:
