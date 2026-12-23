@@ -1273,6 +1273,22 @@ def test_TSST_Conversions():
         os.remove(test_file)
 
 
+@pytest.mark.parametrize("existing", [["a", "b", "c"], ["a", "Subtitle (converted)"]])
+def test_TSST_Conversion_keeps_user_text_frames(tmp_path, existing):
+    test_file = str(tmp_path / "tsst.id3")
+    tag = Tag()
+    for desc in existing:
+        tag.user_text_frames.set(f"text of {desc}", desc)
+    tag.frame_set.setTextFrame(b"TSST", "Subtitle")
+    tag.save(test_file, version=ID3_V2_3)
+
+    expected = {desc: f"text of {desc}" for desc in existing}
+    expected["Subtitle (converted)"] = "Subtitle"
+    txxx = eyed3.load(test_file).tag.frame_set[b"TXXX"]
+    assert len(txxx) == len(expected)
+    assert {f.description: f.text for f in txxx} == expected
+
+
 def testChapterExampleTag():
     tag = eyed3.load(os.path.join(DATA_D, "id3_chapters_example.mp3")).tag
 

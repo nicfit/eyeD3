@@ -1367,10 +1367,13 @@ class Tag(core.Tag):
                         f"version {versionToString(version)}: {unconverted}")
 
         # Some frames in converted_frames may replace/edit frames in std_frames.
-        for cframe in converted_frames:
-            for sframe in std_frames:
-                if cframe.id == sframe.id:
-                    std_frames.remove(sframe)
+        # User text frames are unique by description, all others by ID.
+        def replaces(cframe, sframe):
+            return cframe.id == sframe.id and (cframe.id != b"TXXX"
+                                               or cframe.description == sframe.description)
+
+        std_frames[:] = [sframe for sframe in std_frames
+                         if not any(replaces(cframe, sframe) for cframe in converted_frames)]
 
         return converted_frames
 
