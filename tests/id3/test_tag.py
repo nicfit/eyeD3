@@ -1589,3 +1589,22 @@ def testExtendedHeaderLargerThanTag(tmp_path, version):
     fileobj.name = str(path)
     with pytest.raises(TagException):
         Tag().parse(fileobj)
+
+
+@pytest.mark.parametrize("param", ["track:num", "track:total", "disc:num", "disc:total"])
+def testTagTemplate_missing_number(param):
+    from eyed3.id3.tag import TagTemplate
+
+    tag = Tag()
+    tag.title = "title"
+    template = TagTemplate(f"${param} - $title")
+    assert template.substitute(tag) == template.substitute(tag, zeropad=False) == "None - title"
+
+
+@pytest.mark.parametrize("track_num, expected", [((3, 12), "03"), ((3, 100), "003")])
+def testTagTemplate_zeropad_number(track_num, expected):
+    from eyed3.id3.tag import TagTemplate
+
+    tag = Tag()
+    tag.track_num = track_num
+    assert TagTemplate("$track:num").substitute(tag) == expected
