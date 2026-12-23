@@ -1536,6 +1536,24 @@ def testRecordingDate_v23_single_digit_day_hour(tmpdir):
         )
 
 
+@pytest.mark.parametrize("new_date, expected, removed", [
+    ("2021", Date(2021), [b"TDAT", b"TIME"]),
+    ("2021-03-04", Date(2021, 3, 4), [b"TIME"]),
+    (2020, Date(2020), [b"TDAT", b"TIME"]),
+])
+def testRecordingDate_v23_removes_old_parts(tmp_path, new_date, expected, removed):
+    test_file = str(tmp_path / "date.id3")
+    tag = Tag()
+    tag.version = ID3_V2_3
+    tag.recording_date = Date(2020, 5, 12, 10, 30)
+    tag.recording_date = new_date
+    tag.save(test_file, version=ID3_V2_3)
+
+    tag = eyed3.load(test_file).tag
+    assert tag.recording_date == expected
+    assert [fid for fid in (b"TDAT", b"TIME") if fid not in tag.frame_set] == removed
+
+
 def _syncsafe(n):
     return bytes([(n >> 21) & 0x7f, (n >> 14) & 0x7f, (n >> 7) & 0x7f, n & 0x7f])
 
