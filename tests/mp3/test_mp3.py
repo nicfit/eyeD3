@@ -1,6 +1,7 @@
 import os
 import unittest
 import deprecation
+import pytest
 
 from io import BytesIO
 from .. import DATA_D
@@ -122,3 +123,27 @@ def test_compute_time_from_frame_deprecation():
 
     compute_time_per_frame(None)
 
+
+@pytest.mark.parametrize("version, other, expected", [
+    ("3.100", "3.95", 1), ("3.100", "3.99r", 1), ("3.99r", "3.100", -1), ("3.100", "3.100", 0),
+    ("3.90.", "3.95", -1), ("3.94", "3.95", -1), ("3.95", "3.95", 0), ("3.95b", "3.95", -1),
+    ("3.95.", "3.95", 1), ("3.96r", "3.95", 1), ("3.97b", "3.95", 1), ("3.98r", "3.95", 1),
+    ("3.99r", "3.95", 1), ("UUUUU", "3.95", 1), ("", "3.95", -1), ("3", "3.95", -1),
+])
+def test_lamevercmp(version, other, expected):
+    from eyed3.mp3.headers import lamevercmp
+
+    assert lamevercmp(version, other) == expected
+
+
+@pytest.mark.parametrize("version", ["LAME3.99r", "LAME3.100"])
+def test_lame_replaygain_reference(version):
+    from eyed3.mp3.headers import LameHeader
+
+    frame = bytearray(200)
+    frame[36:45] = version.encode("ascii")
+    # Radio replay gain: name=1, originator=3 (automatic), stored value +2.0 dB
+    frame[51:53] = ((1 << 13) | (3 << 10) | 20).to_bytes(2, "big")
+
+    # LAME 3.95.1 and later use 89 dB as reference, i.e. 6 dB above Replay Gain's 83 dB.
+    assert LameHeader(bytes(frame))["replaygain"]["radio"]["adjustment"] == -4.0

@@ -1,3 +1,4 @@
+import re
 import deprecation
 from math import log10
 
@@ -782,24 +783,29 @@ def lamevercmp(x, y):
     y = y.ljust(5)
     if x[:5] == y[:5]:
         return 0
-    ret = cmp(x[:4], y[:4])
+    xm, ym = (re.match(r"(\d+)\.(\d+)(.*)", v) for v in (x, y))
+    if not (xm and ym):
+        # Not a version number, e.g. "UUUUU"
+        return cmp(x[:4], y[:4])
+    xver = (int(xm[1]), int(xm[2]))
+    yver = (int(ym[1]), int(ym[2]))
+    ret = cmp(xver, yver)
     if ret:
         return ret
-    xmaj, xmin = x.split('.')[:2]
-    ymaj, ymin = y.split('.')[:2]
+    xsub, ysub = xm[3][:1], ym[3][:1]
     minparts = ['.']
     # lame 3.96.1 added the use of r in the very short version for post releases
-    if (xmaj == '3' and xmin >= '96') or (ymaj == '3' and ymin >= '96'):
+    if xver >= (3, 96):
         minparts.append('r')
-    if x[4] in minparts:
+    if xsub in minparts:
         return 1
-    if y[4] in minparts:
+    if ysub in minparts:
         return -1
-    if x[4] == ' ':
+    if xsub == ' ':
         return 1
-    if y[4] == ' ':
+    if ysub == ' ':
         return -1
-    return cmp(x[4], y[4])
+    return cmp(xsub, ysub)
 
 
 #                     MPEG1  MPEG2  MPEG2.5
