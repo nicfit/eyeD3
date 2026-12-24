@@ -343,7 +343,7 @@ class TextFrame(Frame):
     def isValidFrameId(fid: bytes) -> bool:
         return (fid[0:1] == b'T' or
                 fid in [b"XSOA", b"XSOP", b"XSOT", b"XDOR", b"WFED", b"GRP1",
-                        b"MVNM", b"MVIN"])
+                        b"MVNM", b"MVIN", b"IPLS"])
 
 
 class UserTextFrame(TextFrame):
@@ -2088,7 +2088,7 @@ ID3_FRAMES = {b"AENC": ("Audio encryption",
               b"GEOB": ("General encapsulated object", ID3_V2, ObjectFrame),
               b"GRID": ("Group identification registration", ID3_V2, None),
 
-              b"IPLS": ("Involved people list", ID3_V2_3, None),
+              b"IPLS": ("Involved people list", ID3_V2_3, TextFrame),
 
               b"LINK": ("Linked information", ID3_V2, None),
 
