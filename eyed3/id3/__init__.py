@@ -207,11 +207,8 @@ class Genre:
             return None
 
         def strip0Padding(s):
-            if len(s) > 1:
-                return s.lstrip("0")
-            else:
-                return s
-
+            return s.lstrip("0") or "0"
+            
         if id3_std:
             # ID3 v1 style.
             # Match 03, 34, 129.
