@@ -1,6 +1,7 @@
 import os
 import unittest
 import deprecation
+import pytest
 
 from io import BytesIO
 from .. import DATA_D
@@ -70,6 +71,26 @@ def testFindHeader():
                      b"\x00" * 1024)
     (offset, header_int, header_bytes) = findHeader(buffer, 0)
     assert header_int == 0xfffb9064
+
+
+@pytest.mark.parametrize("frames, trailer", [
+    (10, b"TAG".ljust(128, b"\x00")),
+    (10, b""),
+    (1, b""),  # File too short to contain an ID3v1 tag.
+])
+def testCbrDurationWithId3v2(tmp_path, frames, trailer):
+    # MPEG 1 Layer III at 32 kb/s and 48 kHz: 96 bytes per frame.
+    frame = b"\xff\xfb\x14\xc0".ljust(96, b"\x00")
+    path = tmp_path / "cbr.mp3"
+    path.write_bytes(frame * frames)
+    duration = eyed3.load(path).info.time_secs
+
+    # ID3v2.3 with a one-character title.
+    tag = b"ID3\x03\x00\x00\x00\x00\x00\x0cTIT2\x00\x00\x00\x02\x00\x00\x00A"
+    path.write_bytes(tag + frame * frames + trailer)
+    audio_file = eyed3.load(path)
+    assert audio_file.tag.title == "A"
+    assert audio_file.info.time_secs == duration
 
 
 def testVbriHeader(tmp_path):

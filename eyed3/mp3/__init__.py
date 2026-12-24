@@ -105,9 +105,10 @@ class Mp3AudioInfo(core.AudioInfo):
             if tag and tag.isV2():
                 length -= tag.header.SIZE + tag.header.tag_size
                 # Handle the case where there is a v2 tag and a v1 tag.
-                file_obj.seek(-128, 2)
-                if file_obj.read(3) == "TAG":
-                    length -= 128
+                if length >= 128:
+                    file_obj.seek(-128, 2)
+                    if file_obj.read(3) == b"TAG":
+                        length -= 128
             elif tag and tag.isV1():
                 length -= 128
             time_secs = (length / self.mp3_header.frame_length) * tpf
