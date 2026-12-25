@@ -113,6 +113,11 @@ def testParseGenre():
     assert g.id is None
     assert g.name == "1"
 
+    for s in ("00", "000", "(00)", "(00)Blues"):
+        g = Genre.parse(s)
+        assert g.id == 0
+        assert g.name == "Blues"
+
 
 def testToSting():
     assert str(Genre("Hardcore")) == "(129)Hardcore"
