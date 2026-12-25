@@ -293,10 +293,10 @@ Album types:
                     if img.picture_type == img.FRONT_COVER:
                         file_name = img.makeFileName("cover")
                         print("\tFound front cover in tag, writing '%s'" % file_name)
-                        with open(os.path.join(directory, file_name), "wb") as img_file:
-                            img_file.write(img.image_data)
-                            img_file.close()
-                            valid_cover = True
+                        if not self.args.dry_run:
+                            with open(os.path.join(directory, file_name), "wb") as img_file:
+                                img_file.write(img.image_data)
+                        valid_cover = True
 
         # TODO: force rename of cover file to single/consistent name (e.g. cover)
 
