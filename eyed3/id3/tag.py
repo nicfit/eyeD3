@@ -339,7 +339,7 @@ class Tag(core.Tag):
         if type(val) is str:
             val = int(val)
 
-        if type(val) is tuple:
+        if isinstance(val, tuple):
             if len(val) != 2:
                 raise ValueError("A 2-tuple of int values is required.")
             else:
