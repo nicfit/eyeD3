@@ -2019,7 +2019,8 @@ class TagTemplate(string.Template):
         if zeropad:
             if nt:
                 nt = nt.rjust(2, "0")
-            nn = nn.rjust(len(nt) if nt else 2, "0")
+            if nn:
+                nn = nn.rjust(len(nt) if nt else 2, "0")
 
         if param.endswith(":num"):
             return nn
