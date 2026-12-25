@@ -572,17 +572,23 @@ class Tag(core.Tag):
         elif self.version == ID3_V2_4:
             self._setDate(b"TDRC", date)
         else:
-            if not isinstance(date, core.Date):
+            if type(date) is int:
+                date = core.Date(date)
+            elif not isinstance(date, core.Date):
                 date = core.Date.parse(date)
             self._setDate(b"TYER", str(date.year))
             if None not in (date.month, date.day):
                 date_str = "D%s-%s" % (str(date.day).rjust(2, "0"),
                                      str(date.month).rjust(2, "0"))
                 self._setDate(b"TDAT", date_str)
+            else:
+                self._setDate(b"TDAT", None)
             if None not in (date.hour, date.minute):
                 date_str = "T%s:%s" % (str(date.hour).rjust(2, "0"),
                                      str(date.minute).rjust(2, "0"))
                 self._setDate(b"TIME", date_str)
+            else:
+                self._setDate(b"TIME", None)
 
     recording_date = property(_getRecordingDate, _setRecordingDate)
     """The date of the recording. Many applications use this for release date
