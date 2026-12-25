@@ -21,7 +21,7 @@ coverage[toml]==7.18.0
 cryptography==51.0.1; (platform_machine != "ppc64le" and platform_machine != "s390x") and sys_platform == "linux"
 deprecation==2.1.0
 distlib==0.4.5
-docutils==0.22.4
+docutils==0.23.1
 factory-boy==3.3.3
 faker==40.69.0
 filelock==4.5.2
