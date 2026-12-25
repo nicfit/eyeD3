@@ -71,10 +71,10 @@ def findHeader(fp, start_pos=0):
 
         _fp.seek(_pos)
         data = _fp.read(chunk_sz)
+        pos = 0
 
         while data:
-            pos = 0
-            while 0 <= pos < chunk_sz:
+            while 0 <= pos < len(data):
                 pos = data.find(b"\xff", pos)
                 if pos == -1:
                     break
@@ -86,8 +86,16 @@ def findHeader(fp, start_pos=0):
 
                 pos += 1
 
-            _pos += len(data)
-            data = _fp.read(chunk_sz)
+            next_data = _fp.read(chunk_sz)
+            if not next_data:
+                break
+            if len(data) >= 4:
+                _pos += len(data) - 4
+                data = data[-4:] + next_data
+                pos = 1
+            else:
+                data += next_data
+                pos = 0
 
         return None, None
 
@@ -96,7 +104,7 @@ def findHeader(fp, start_pos=0):
         header = bytes2dec(header_bytes)
         if isValidHeader(header):
             return tuple([sync_pos, header, header_bytes])
-        sync_pos, header_bytes = find_sync(fp, start_pos + sync_pos + 2)
+        sync_pos, header_bytes = find_sync(fp, sync_pos + 1)
 
     return None, None, None
 
