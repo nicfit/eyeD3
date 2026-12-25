@@ -52,6 +52,7 @@ TOS_FID            = b"USER"                                            # noqa
 POPULARITY_FID     = b"POPM"                                            # noqa
 ENCODED_BY_FID     = b"TENC"                                            # noqa
 COPYRIGHT_FID      = b"TCOP"                                            # noqa
+OWNERSHIP_FID      = b"OWNE"                                            # noqa
 
 URL_COMMERCIAL_FID = b"WCOM"                                            # noqa
 URL_COPYRIGHT_FID  = b"WCOP"                                            # noqa
@@ -1274,6 +1275,155 @@ class TermsOfUseFrame(Frame, LanguageCodeMixin):
         return super(TermsOfUseFrame, self).render()
 
 
+class OwnershipFrame(Frame):
+    """Ownership frame (OWNE).
+
+    Data format:
+        Text encoding   $xx
+        Price paid      <text string> $00 (ISO-8859-1, terminated)
+        Date of purch.  <text string> (8 characters, YYYYMMDD)
+        Seller          <text string according to encoding>
+
+    The price is a 3 character ISO-4217 currency code followed by a
+    numeric string (e.g. ``USD1.29``), but any string is preserved so
+    existing frames round-trip unchanged. A purchase date with no
+    month/day is stored with ``00`` for the missing components, and
+    ``00000000`` is stored when there is no purchase date.
+    """
+
+    @requireUnicode("price_paid", "seller")
+    def __init__(self, id=OWNERSHIP_FID, price_paid="", purchase_date=None,
+                 seller=""):
+        if id != OWNERSHIP_FID:
+            raise ValueError(f"Unexpected frame ID: {id}")
+        super().__init__(id)
+        self._purchase_date = None
+        self.price_paid = price_paid or ""
+        self.seller = seller or ""
+        self.purchase_date = purchase_date
+
+    @property
+    def price_paid(self):
+        return self._price_paid
+
+    @price_paid.setter
+    @requireUnicode(1)
+    def price_paid(self, price):
+        self._price_paid = (price or "").rstrip("\x00")
+
+    @property
+    def seller(self):
+        return self._seller
+
+    @seller.setter
+    @requireUnicode(1)
+    def seller(self, seller):
+        self._seller = (seller or "").rstrip("\x00")
+
+    @property
+    def purchase_date(self):
+        """The date the file was purchased, as an ``eyed3.core.Date``
+        or ``None``."""
+        return self._purchase_date
+
+    @purchase_date.setter
+    def purchase_date(self, date):
+        self._purchase_date = self._coercePurchaseDate(date)
+
+    @staticmethod
+    def _coercePurchaseDate(date):
+        if isinstance(date, core.Date):
+            return date
+        if date is None or (isinstance(date, str) and not date.strip("\x00").strip()):
+            return None
+        if type(date) is int:
+            return core.Date(date)
+        if isinstance(date, str):
+            date = date.strip("\x00").strip()
+            if not date:
+                return None
+            if len(date) == 8 and date.isdigit():
+                return OwnershipFrame._parsePurchaseDateText(date)
+            return core.Date.parse(date)
+        raise TypeError("core.Date, str, int, or None expected for purchase_date")
+
+    @staticmethod
+    def _parsePurchaseDateText(text):
+        # YYYYMMDD, with 00 allowed for a missing month and/or day.
+        text = text.strip("\x00").strip()
+        if not text or text == "00000000":
+            return None
+        if len(text) != 8 or not text.isdigit():
+            try:
+                return core.Date.parse(text)
+            except ValueError:
+                log.warning(f"Invalid OWNE purchase date: {text!r}")
+                return None
+        year = int(text[0:4]) or None
+        month = int(text[4:6]) or None
+        day = int(text[6:8]) or None
+        if year is None:
+            return None
+        try:
+            return core.Date(year, month, day)
+        except ValueError:
+            log.warning(f"Invalid OWNE purchase date: {text!r}")
+            return None
+
+    @staticmethod
+    def _formatPurchaseDate(date):
+        if date is None:
+            return "00000000"
+        return "%04d%02d%02d" % (date.year or 0, date.month or 0, date.day or 0)
+
+    def parse(self, data, frame_header):
+        super().parse(data, frame_header)
+
+        self.price_paid = ""
+        self.seller = ""
+        self._purchase_date = None
+        if not self.data:
+            return
+
+        self.encoding = self.data[0:1]
+        rest = self.data[1:]
+
+        # Price paid is an ISO-8859-1 string terminated by a single $00,
+        # regardless of the frame text encoding (see TagLib/mutagen).
+        nul = rest.find(b"\x00")
+        if nul == -1:
+            price_bytes, rest = rest, b""
+        else:
+            price_bytes, rest = rest[:nul], rest[nul + 1:]
+        self.price_paid = str(price_bytes, "iso-8859-1").rstrip("\x00")
+
+        if len(rest) < 8:
+            if rest:
+                date_text = str(rest, "iso-8859-1")
+                self._purchase_date = self._parsePurchaseDateText(date_text)
+            return
+
+        date_text = str(rest[:8], "iso-8859-1")
+        self._purchase_date = self._parsePurchaseDateText(date_text)
+        seller_bytes = rest[8:]
+        if seller_bytes:
+            try:
+                self.seller = decodeUnicode(seller_bytes, self.encoding)
+            except Exception as ex:
+                log.warning(f"Error decoding OWNE seller: {ex}")
+                self.seller = str(seller_bytes, "iso-8859-1", "replace")
+        log.debug(f"OwnershipFrame price: {self.price_paid!r} "
+                  f"purchase_date: {self._purchase_date} seller: {self.seller!r}")
+
+    def render(self):
+        self._initEncoding()
+        price_bytes = (self.price_paid or "").encode("iso-8859-1", "replace")
+        date_bytes = self._formatPurchaseDate(self._purchase_date).encode("ascii")
+        seller_bytes = (self.seller or "").encode(id3EncodingToString(self.encoding))
+        self.data = self.encoding + price_bytes + b"\x00" + date_bytes + seller_bytes
+        return super().render()
+
+
 class TocFrame(Frame):
     """Table of content frame. There may be more than one, but only one may
     have the top-level flag set.
@@ -2095,7 +2245,7 @@ ID3_FRAMES = {b"AENC": ("Audio encryption",
               b"MCDI": ("Music CD identifier", ID3_V2, MusicCDIdFrame),
               b"MLLT": ("MPEG location lookup table", ID3_V2, None),
 
-              b"OWNE": ("Ownership frame", ID3_V2, None),
+              b"OWNE": ("Ownership frame", ID3_V2, OwnershipFrame),
 
               b"PRIV": ("Private frame", ID3_V2, PrivateFrame),
               b"PCNT": ("Play counter", ID3_V2, PlayCountFrame),

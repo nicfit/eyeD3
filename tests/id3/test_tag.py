@@ -1084,6 +1084,44 @@ def testTagUrls():
         tag._getUrlFrame("WDDD")
 
 
+def testTagPurchaseDate(tmp_path):
+    tag = Tag()
+    assert tag.purchase_date is None
+    assert tag.purchase_price_paid is None
+    assert tag.purchase_seller is None
+
+    tag.purchase_date = "2020-01-02"
+    assert tag.purchase_date == Date.parse("2020-01-02")
+    assert frames.OWNERSHIP_FID in tag.frame_set
+
+    tag.purchase_price_paid = "USD1.29"
+    tag.purchase_seller = "Example Store"
+    assert tag.purchase_price_paid == "USD1.29"
+    assert tag.purchase_seller == "Example Store"
+
+    tag_file = str(tmp_path / "tag.id3")
+    tag.save(tag_file)
+    reloaded = Tag()
+    reloaded.parse(tag_file)
+    assert reloaded.purchase_date == Date.parse("2020-01-02")
+    assert reloaded.purchase_price_paid == "USD1.29"
+    assert reloaded.purchase_seller == "Example Store"
+
+    # Clearing the date keeps price/seller, clearing those drops OWNE.
+    reloaded.purchase_date = None
+    assert reloaded.purchase_date is None
+    assert reloaded.purchase_price_paid == "USD1.29"
+    reloaded.purchase_price_paid = ""
+    reloaded.purchase_seller = ""
+    assert frames.OWNERSHIP_FID not in reloaded.frame_set
+
+    reloaded.purchase_date = "20200102"
+    assert reloaded.purchase_date == Date.parse("2020-01-02")
+    reloaded.purchase_date = ""
+    assert reloaded.purchase_date is None
+    assert frames.OWNERSHIP_FID not in reloaded.frame_set
+
+
 def testTagUniqIds():
     tag = Tag()
 

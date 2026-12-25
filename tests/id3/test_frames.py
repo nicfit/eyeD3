@@ -11,6 +11,7 @@ from eyed3.id3 import (LATIN1_ENCODING, UTF_8_ENCODING, UTF_16_ENCODING,
 from eyed3.id3 import ID3_V1_0, ID3_V1_1, ID3_V2_3, ID3_V2_4
 from eyed3.id3.frames import (Frame, TextFrame, FrameHeader, ImageFrame,
                               LanguageCodeMixin, ObjectFrame, TermsOfUseFrame,
+                              OwnershipFrame, OWNERSHIP_FID,
                               DEFAULT_LANG, TOS_FID, OBJECT_FID, splitUnicode)
 from .. import DATA_D
 
@@ -372,4 +373,37 @@ def test_splitUnicode_utf16_alignment(encoding, desc, text):
 
     assert d.decode(codec) == desc
     assert t.decode(codec) == text
+
+
+@pytest.mark.parametrize("version", [ID3_V2_3, ID3_V2_4])
+def test_OwnershipFrame_roundtrip(version):
+    frame = OwnershipFrame(price_paid="USD1.29", purchase_date="2020-03-04",
+                           seller="Example Store")
+    assert frame.id == OWNERSHIP_FID
+    frame.header = FrameHeader(frame.id, version)
+    rendered = frame.render()
+
+    parsed = OwnershipFrame()
+    parsed.parse(rendered[10:], FrameHeader(frame.id, version))
+    assert parsed.price_paid == "USD1.29"
+    assert str(parsed.purchase_date) == "2020-03-04"
+    assert parsed.seller == "Example Store"
+
+
+def test_OwnershipFrame_year_only_and_no_date():
+    frame = OwnershipFrame(purchase_date=2020)
+    frame.header = FrameHeader(frame.id, ID3_V2_4)
+    parsed = OwnershipFrame()
+    parsed.parse(frame.render()[10:], FrameHeader(frame.id, ID3_V2_4))
+    assert parsed.purchase_date.year == 2020
+    assert parsed.purchase_date.month is None
+    assert parsed.purchase_date.day is None
+
+    frame = OwnershipFrame(price_paid="EUR0.99", seller="Shop")
+    frame.header = FrameHeader(frame.id, ID3_V2_4)
+    parsed = OwnershipFrame()
+    parsed.parse(frame.render()[10:], FrameHeader(frame.id, ID3_V2_4))
+    assert parsed.purchase_date is None
+    assert parsed.price_paid == "EUR0.99"
+    assert parsed.seller == "Shop"
     

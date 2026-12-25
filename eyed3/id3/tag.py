@@ -632,6 +632,78 @@ class Tag(core.Tag):
         self._setDate(b"TDTG", date)
     tagging_date = property(_getTaggingDate, _setTaggingDate)
 
+    def _getOwnershipFrame(self):
+        frame_list = self.frame_set[frames.OWNERSHIP_FID]
+        if not frame_list:
+            return None
+        frame = frame_list[0]
+        if not isinstance(frame, frames.OwnershipFrame):
+            # Frame parsed before OWNE was understood, or constructed by hand.
+            ownership = frames.OwnershipFrame()
+            if getattr(frame, "data", None) and frame.header is not None:
+                ownership.parse(frame.data, frame.header)
+            del self.frame_set[frames.OWNERSHIP_FID]
+            self.frame_set[frames.OWNERSHIP_FID] = ownership
+            return ownership
+        return frame
+
+    def _getPurchaseDate(self):
+        ownership = self._getOwnershipFrame()
+        return ownership.purchase_date if ownership else None
+
+    def _setPurchaseDate(self, date):
+        if date is None or (isinstance(date, str) and date == ""):
+            ownership = self._getOwnershipFrame()
+            if ownership is None:
+                return
+            if ownership.price_paid or ownership.seller:
+                ownership.purchase_date = None
+            else:
+                del self.frame_set[frames.OWNERSHIP_FID]
+            return
+
+        ownership = self._getOwnershipFrame()
+        if ownership is None:
+            self.frame_set[frames.OWNERSHIP_FID] = \
+                frames.OwnershipFrame(purchase_date=date)
+        else:
+            ownership.purchase_date = date
+
+    purchase_date = property(_getPurchaseDate, _setPurchaseDate)
+    """The date the file was purchased, stored in the OWNE frame.
+    Accepts a ``core.Date``, an ISO-8601 string, a ``YYYYMMDD`` string,
+    or an int year. Setting it to ``None`` or ``""`` clears it."""
+
+    @property
+    def purchase_price_paid(self):
+        ownership = self._getOwnershipFrame()
+        return ownership.price_paid if ownership and ownership.price_paid else None
+
+    @purchase_price_paid.setter
+    def purchase_price_paid(self, price):
+        self._setOwnershipField("price_paid", price)
+
+    @property
+    def purchase_seller(self):
+        ownership = self._getOwnershipFrame()
+        return ownership.seller if ownership and ownership.seller else None
+
+    @purchase_seller.setter
+    def purchase_seller(self, seller):
+        self._setOwnershipField("seller", seller)
+
+    def _setOwnershipField(self, field, value):
+        ownership = self._getOwnershipFrame()
+        if ownership is None:
+            if value:
+                ownership = frames.OwnershipFrame()
+                setattr(ownership, field, value)
+                self.frame_set[frames.OWNERSHIP_FID] = ownership
+            return
+        setattr(ownership, field, value or "")
+        if not (ownership.price_paid or ownership.seller or ownership.purchase_date):
+            del self.frame_set[frames.OWNERSHIP_FID]
+
     def _setDate(self, fid, date):
         def removeFrame(frame_id):
             try:
@@ -902,7 +974,7 @@ class Tag(core.Tag):
             raise RuntimeError("Tag is set read only.")
 
     def save(self, filename=None, version=None, encoding=None, backup=False,
-             preserve_file_time=False, max_padding=None):
+             preserve_file_time=False, max_padding=None, copyright_flag=None):
         """Save the tag. If ``filename`` is not give the value from the
         ``file_info`` member is used, or a ``TagException`` is raised. The
         ``version`` argument can be used to select an ID3 version other than
@@ -910,6 +982,12 @@ class Tag(core.Tag):
         the existing (or default) encoding. If ``backup`` is True the original
         file is preserved; likewise if ``preserve_file_time`` is True the
         file´s modification/access times are not updated.
+
+        For MP3 files the copyright bit of the first MPEG audio frame
+        header is set when the TCOP (copyright) frame is non-empty and
+        cleared otherwise, unless ``copyright_flag`` is not ``None`` in
+        which case it is used as-is. Files with no MPEG audio frame
+        (e.g. a tag-only file) are left alone.
         """
         self._raiseIfReadonly()
 
@@ -938,11 +1016,37 @@ class Tag(core.Tag):
         else:
             assert not "Version bug: %s" % str(version)
 
+        self._syncMp3CopyrightFlag(copyright_flag)
+
         if preserve_file_time and None not in (self.file_info.atime,
                                                self.file_info.mtime):
             self.file_info.touch((self.file_info.atime, self.file_info.mtime))
         else:
             self.file_info.initStatTimes()
+
+    def _syncMp3CopyrightFlag(self, copyright_flag=None):
+        """Best effort: sync the MPEG audio copyright bit with TCOP.
+
+        The bit is set when the copyright notice is non-empty and
+        cleared otherwise, unless ``copyright_flag`` overrides it.
+        Imported lazily to avoid a circular import with eyed3.mp3.
+        """
+        if not self.file_info or not os.path.isfile(self.file_info.name):
+            return
+
+        if copyright_flag is None:
+            copyright_flag = bool(self.copyright and self.copyright.strip())
+
+        # Audio starts after a v2 tag; a v1 tag is at the end of the file.
+        start_pos = self.file_info.tag_size if self.isV2() else 0
+
+        try:
+            from ..mp3.headers import setFirstFrameCopyrightFlag
+            with open(self.file_info.name, "r+b") as fp:
+                if setFirstFrameCopyrightFlag(fp, copyright_flag, start_pos):
+                    log.debug("Set MPEG copyright flag to %s" % bool(copyright_flag))
+        except Exception as ex:
+            log.warning(f"Unable to set MPEG copyright flag: {ex}")
 
     def _saveV1Tag(self, version):
         self._raiseIfReadonly()
