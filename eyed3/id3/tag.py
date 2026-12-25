@@ -1329,6 +1329,35 @@ class Tag(core.Tag):
             flist.remove(frame)
             converted_frames.append(frame)
 
+        # IPLS (v2.3) <-> TIPL (v2.4): the involved people list is the
+        # same role/person pair text in both versions, only the frame
+        # ID changes.
+        if version == ID3_V2_4:
+            involved_src, involved_dst = b"IPLS", b"TIPL"
+        elif version == ID3_V2_3:
+            involved_src, involved_dst = b"TIPL", b"IPLS"
+        else:
+            involved_src = involved_dst = None
+        if involved_src is not None:
+            for frame in [f for f in flist if f.id == involved_src]:
+                flist.remove(frame)
+                if isinstance(frame, TextFrame):
+                    frame.id = involved_dst
+                    converted_frames.append(frame)
+                else:
+                    # Raw frame payload is encoding byte + text, the
+                    # same layout as a text frame.
+                    data = frame.data or b""
+                    encoding = data[0:1] or frames.LATIN1_ENCODING
+                    try:
+                        text = frames.decodeUnicode(data[1:], encoding)
+                    except (ValueError, UnicodeDecodeError):
+                        encoding = frames.LATIN1_ENCODING
+                        text = data[1:].decode("latin_1").rstrip("\x00")
+                    converted = TextFrame(involved_dst, text)
+                    converted.encoding = encoding
+                    converted_frames.append(converted)
+
         # TSIZ (v2.3) are completely deprecated, remove them
         if version == ID3_V2_4:
             flist = [f for f in flist if f.id != b"TSIZ"]

@@ -1273,6 +1273,27 @@ def test_TSST_Conversions():
         os.remove(test_file)
 
 
+def test_IPLS_TIPL_Conversions(tmp_path):
+    people = "Producer\x00Alice\x00Engineer\x00Bob"
+    path = tmp_path / "involved-people.id3"
+
+    # 2.3 IPLS to 2.4 TIPL
+    tag = Tag()
+    tag.frame_set.setTextFrame(b"IPLS", people)
+    tag.save(str(path), version=ID3_V2_4)
+    loaded = eyed3.load(str(path)).tag
+    assert loaded.version == ID3_V2_4
+    assert b"IPLS" not in loaded.frame_set
+    assert loaded.frame_set[b"TIPL"][0].text == people
+
+    # 2.4 TIPL back to 2.3 IPLS
+    loaded.save(str(path), version=ID3_V2_3)
+    reloaded = eyed3.load(str(path)).tag
+    assert reloaded.version == ID3_V2_3
+    assert b"TIPL" not in reloaded.frame_set
+    assert reloaded.frame_set[b"IPLS"][0].text == people
+
+
 def testChapterExampleTag():
     tag = eyed3.load(os.path.join(DATA_D, "id3_chapters_example.mp3")).tag
 
