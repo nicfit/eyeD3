@@ -352,6 +352,27 @@ def test_ImageFrame_makeFileName_stays_in_directory():
     assert "\\" not in img.makeFileName()
         
 
+@pytest.mark.parametrize("compressed", [False, True])
+@pytest.mark.parametrize("text_len", [10, 299, 19999])
+def test_dataLengthIndicatorIsSynchsafe(compressed, text_len):
+    # ID3 v2.4 stores this length with 7 bits per byte, like the frame size.
+    frame = TextFrame(b"TIT2", "x" * text_len)
+    frame.header = FrameHeader(b"TIT2", ID3_V2_4)
+    frame.header.compressed = compressed
+    frame.header.data_length_indicator = True
+
+    rendered = frame.render()
+
+    size = text_len + 1  # Encoding byte
+    assert rendered[10:14] == bytes([size >> 21 & 0x7f, size >> 14 & 0x7f,
+                                     size >> 7 & 0x7f, size & 0x7f])
+
+    parsed = TextFrame(b"TIT2")
+    parsed.parse(rendered[10:], frame.header)
+    assert parsed.data_len == size
+    assert parsed.text == frame.text
+
+
 @pytest.mark.parametrize("encoding", [UTF_16_ENCODING, UTF_16BE_ENCODING])
 @pytest.mark.parametrize("desc,text", [
     # In UTF-16LE an ASCII char followed by U+4E00 or U+3000 (bytes 00 XX)

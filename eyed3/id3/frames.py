@@ -6,7 +6,7 @@ import zlib
 from .. import core
 from ..utils import requireUnicode, requireBytes, makeSafeFileName
 from ..utils.binfuncs import (
-    bin2bytes, bin2dec, bytes2bin, dec2bin, bytes2dec, dec2bytes,
+    bin2bytes, bin2dec, bin2synchsafe, bytes2bin, dec2bin, bytes2dec, dec2bytes,
     signedInt162bytes, bytes2signedInt16,
 )
 from .. import Error
@@ -224,7 +224,7 @@ class Frame(object):
                 format_data += bin2bytes(dec2bin(self.encrypt_method, 8))
             if header.compressed or header.data_length_indicator:
                 header.data_length_indicator = 1
-                format_data += bin2bytes(dec2bin(len(data), 32))
+                format_data += bin2bytes(bin2synchsafe(dec2bin(len(data), 32)))
 
         if header.compressed:
             data_len = len(data)
