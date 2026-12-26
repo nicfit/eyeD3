@@ -282,6 +282,30 @@ class TestExtendedHeader(unittest.TestCase):
         h.image_size_restriction = ExtendedTagHeader.RESTRICT_IMG_SZ_64_EXACT
         assert "exactly 64x64 pixels" in h.image_size_restriction_description
 
+    def testRestrictionEncodingSetters(self):
+        h = ExtendedTagHeader()
+
+        # Setting a restriction to its current value must not flip the bit.
+        h.text_enc_restriction = ExtendedTagHeader.RESTRICT_TEXT_ENC_NONE
+        assert h.text_enc_restriction == ExtendedTagHeader.RESTRICT_TEXT_ENC_NONE
+        h.image_enc_restriction = ExtendedTagHeader.RESTRICT_IMG_ENC_NONE
+        assert h.image_enc_restriction == ExtendedTagHeader.RESTRICT_IMG_ENC_NONE
+
+        h.text_enc_restriction = ExtendedTagHeader.RESTRICT_TEXT_ENC_UTF8
+        assert h.text_enc_restriction == ExtendedTagHeader.RESTRICT_TEXT_ENC_UTF8
+        h.text_enc_restriction = ExtendedTagHeader.RESTRICT_TEXT_ENC_UTF8
+        assert h.text_enc_restriction == ExtendedTagHeader.RESTRICT_TEXT_ENC_UTF8
+
+        h.image_enc_restriction = ExtendedTagHeader.RESTRICT_IMG_ENC_PNG_JPG
+        assert h.image_enc_restriction == ExtendedTagHeader.RESTRICT_IMG_ENC_PNG_JPG
+        h.image_enc_restriction = ExtendedTagHeader.RESTRICT_IMG_ENC_PNG_JPG
+        assert h.image_enc_restriction == ExtendedTagHeader.RESTRICT_IMG_ENC_PNG_JPG
+
+        h.text_enc_restriction = ExtendedTagHeader.RESTRICT_TEXT_ENC_NONE
+        assert h.text_enc_restriction == ExtendedTagHeader.RESTRICT_TEXT_ENC_NONE
+        h.image_enc_restriction = ExtendedTagHeader.RESTRICT_IMG_ENC_NONE
+        assert h.image_enc_restriction == ExtendedTagHeader.RESTRICT_IMG_ENC_NONE
+
     def testRender(self):
         version = (2, 4, 0)
         dummy_data = b"\xab" * 50

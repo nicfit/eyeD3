@@ -231,7 +231,10 @@ class ExtendedTagHeader(object):
     def text_enc_restriction(self, v):
         assert v == 0 or v == 1
         self.restrictions_bit = 1
-        self._restrictions ^= 0x20
+        if v:
+            self._restrictions |= 0x20
+        else:
+            self._restrictions &= ~0x20
 
     @property
     def text_enc_restriction_description(self):
@@ -270,7 +273,10 @@ class ExtendedTagHeader(object):
     def image_enc_restriction(self, v):
         assert v == 0 or v == 1
         self.restrictions_bit = 1
-        self._restrictions ^= 0x04
+        if v:
+            self._restrictions |= 0x04
+        else:
+            self._restrictions &= ~0x04
 
     @property
     def image_enc_restriction_description(self):
