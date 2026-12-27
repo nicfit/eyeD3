@@ -68,3 +68,13 @@ def test_bin2syncsafe():
                                            0, 0, 0, 0, 0, 0, 0, 0,
                                            0, 0, 0, 0, 0, 0, 0, 1,
                                            0, 1, 1, 1, 1, 1, 1, 1]
+
+
+def test_signed_int16_bounds():
+    assert signedInt162bytes(32767) == b"\x7f\xff"
+    assert signedInt162bytes(-32768) == b"\x80\x00"
+    assert bytes2signedInt16(signedInt162bytes(-32768)) == -32768
+    with pytest.raises(ValueError):
+        signedInt162bytes(32768)
+    with pytest.raises(ValueError):
+        signedInt162bytes(-32769)
