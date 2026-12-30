@@ -25,6 +25,27 @@ def test_AudioFile_rename(audiofile):
         audiofile.rename("subdir/BloodOnTheWall")
 
 
+def test_AudioFile_rename_preserve_file_time_without_tag(tmp_path):
+    class DummyAudioFile(core.AudioFile):
+        def _read(self):
+            pass
+
+    path = tmp_path / "song.mp3"
+    path.write_bytes(b"")
+    os.utime(path, (1000000000, 1000000000))
+
+    audiofile = DummyAudioFile(str(path))
+    assert audiofile.tag is None
+
+    audiofile.rename("newname", preserve_file_time=True)
+
+    new_path = tmp_path / "newname.mp3"
+    assert audiofile.path == str(new_path)
+    assert new_path.exists()
+    assert not path.exists()
+    assert int(new_path.stat().st_mtime) == 1000000000
+
+
 def test_import_load():
     assert eyed3.load == core.load
 
