@@ -192,12 +192,20 @@ class AudioFile:
             raise IOError("Target directory '%s' does not exists, will not "
                           "create" % new_path.parent)
 
+        times = None
+        if preserve_file_time and not self.tag:
+            stat = os.stat(self.path)
+            times = (stat.st_atime, stat.st_mtime)
+
         os.rename(self.path, str(new_path))
         if self.tag:
             self.tag.file_info.name = str(new_path)
         if preserve_file_time:
-            self.tag.file_info.touch((self.tag.file_info.atime,
-                                      self.tag.file_info.mtime))
+            if self.tag:
+                self.tag.file_info.touch((self.tag.file_info.atime,
+                                          self.tag.file_info.mtime))
+            else:
+                os.utime(str(new_path), times)
 
         self.path = str(new_path)
 
